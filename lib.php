@@ -257,7 +257,7 @@ async function doVerify() {
     }, 600);
   } catch(err) {
     clearInterval(iv);
-    showError('Network error. Check your connection and retry.');
+    showError('Could not complete the verification request: ' + (err && err.message ? err.message : 'Network or server response error') + '. Check the hosting error log and browser network request.');
   }
 }
 function showError(msg) {
