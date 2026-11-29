@@ -240,7 +240,7 @@ async function doVerify() {
     try {
       data = JSON.parse(responseText);
     } catch (_) {
-      const preview = responseText.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+      const preview = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
       clearInterval(iv);
       showError('Server returned an invalid response (HTTP ' + res.status + '). ' + (preview || 'Check hosting PHP error log and rewrite rules.'));
       return;
