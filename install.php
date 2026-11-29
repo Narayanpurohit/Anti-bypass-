@@ -155,9 +155,17 @@ if ($action === 'finish' && $method === 'POST') {
     } catch (Throwable $e) {
         if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
         error_log('Anti Bypass installer: '.$e->getMessage());
-        installer_error($e instanceof PDOException
-            ? 'Database setup failed. Ensure the MySQL user has CREATE, ALTER, INDEX, INSERT, UPDATE and SELECT privileges.'
-            : $e->getMessage(), 500);
+        if ($e instanceof PDOException) {
+            $info = is_array($e->errorInfo ?? null) ? $e->errorInfo : [];
+            $state = (string)($info[0] ?? $e->getCode());
+            $driverCode = (string)($info[1] ?? '');
+            $driverMessage = trim((string)($info[2] ?? $e->getMessage()));
+            // Return a concise SQL diagnostic so shared-hosting failures can be fixed precisely.
+            $driverMessage = preg_replace('/\\s+/', ' ', $driverMessage);
+            $driverMessage = substr($driverMessage, 0, 260);
+            installer_error('Database setup failed (SQLSTATE '.preg_replace('/[^A-Za-z0-9]/', '', $state).', MySQL '.preg_replace('/[^0-9]/', '', $driverCode).'): '.$driverMessage.'. Check the PHP error log for the full details.', 500);
+        }
+        installer_error($e->getMessage(), 500);
     }
 }
 
