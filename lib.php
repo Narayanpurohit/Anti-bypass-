@@ -230,12 +230,23 @@ async function doVerify() {
   try {
     const res = await fetch(__ENDPOINT__, {
       method: 'POST',
-      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
       body: JSON.stringify({cap: _captchaToken, t: __TOKEN__})
     });
-    const data = await res.json();
+    const responseText = await res.text();
+    let data;
+    try {
+      data = JSON.parse(responseText);
+    } catch (_) {
+      const preview = responseText.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+      clearInterval(iv);
+      showError('Server returned an invalid response (HTTP ' + res.status + '). ' + (preview || 'Check hosting PHP error log and rewrite rules.'));
+      return;
+    }
     clearInterval(iv);
-    if (!res.ok || !data.ok) { showError(data.detail || 'Verification failed.'); return; }
+    if (!res.ok || !data.ok) { showError(data.detail || ('Verification request failed (HTTP ' + res.status + ').')); return; }
     setProgress(100, 'Access granted');
     const ca = document.getElementById('check-access');
     ca.className = 'check-item done';
