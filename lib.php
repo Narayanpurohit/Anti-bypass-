@@ -25,7 +25,7 @@ $sqls=[
 ];
 foreach($sqls as $sql)$p->exec($sql);
 $cols=['urls'=>['user_id'=>'BIGINT UNSIGNED NULL'],'redirects'=>['user_id'=>'BIGINT UNSIGNED NULL'],'visits'=>['user_id'=>'BIGINT UNSIGNED NULL'],'blocked_ips'=>['user_id'=>'BIGINT UNSIGNED NULL'],'api_keys'=>['user_id'=>'BIGINT UNSIGNED NULL'],'link_sessions'=>['user_id'=>'BIGINT UNSIGNED NULL']];
-foreach($cols as $table=>$items)foreach($items as $col=>$def){$q=$p->prepare("SHOW COLUMNS FROM ".$table." LIKE ?");$q->execute([$col]);if(!$q->fetch())$p->exec("ALTER TABLE ".$table." ADD COLUMN ".$col." ".$def);}
+foreach($cols as $table=>$items)foreach($items as $col=>$def){$q=$p->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?");$q->execute([$table,$col]);if(!(int)$q->fetchColumn())$p->exec("ALTER TABLE ".$table." ADD COLUMN ".$col." ".$def);}
  // Older single-admin schemas used a globally unique IP. Make the blocklist user-scoped.
  $idx=$p->query("SHOW INDEX FROM blocked_ips")->fetchAll();$hasComposite=false;$singleIp=[];
  foreach($idx as $row){if($row['Key_name']==='uq_block_user_ip')$hasComposite=true;if((int)$row['Non_unique']===0&&$row['Column_name']==='ip'&&$row['Key_name']!=='PRIMARY')$singleIp[$row['Key_name']]=true;}
