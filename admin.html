@@ -242,7 +242,7 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
     </div>
     <div class="login-sub">Secure account login</div>
     <div class="input-wrap">
-      <input class="login-input" type="email" id="email-input" placeholder="Email address" autocomplete="username"/><input class="login-input" type="password" id="pwd-input" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()"/>
+      <input class="login-input" type="text" id="email-input" placeholder="Email address or username" autocomplete="username"/><input class="login-input" type="password" id="pwd-input" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()"/>
     </div>
     <button class="login-btn" onclick="doLogin()">Sign In</button>
     <div class="login-err" id="login-err"></div>
@@ -325,19 +325,25 @@ function closeSidebar(){document.getElementById('sidebar').classList.remove('ope
 async function doLogin(){
  const email=document.getElementById('email-input').value.trim(),pwd=document.getElementById('pwd-input').value;
  if(!email||!pwd)return;const err=document.getElementById('login-err'),btn=document.querySelector('.login-btn');err.textContent='';btn.textContent='Checking...';btn.disabled=true;
- try{const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pwd})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Invalid email or password');USER=d.user;PWD='';ADMIN_MODE=false;enterDashboard();}
+ try{const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identity:email,password:pwd})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Invalid email or password');USER=d.user;PWD='';ADMIN_MODE=false;enterDashboard();}
  catch(e){err.textContent='✗ '+e.message;btn.textContent='Sign In';btn.disabled=false;}
 }
-function enterDashboard(){const ls=document.getElementById('login-screen');if(ls)ls.style.display='none';document.getElementById('app').style.display='block';updateRoleNavigation();gotoPage('dashboard');}
+const ROUTE_SUFFIX={dashboard:'',urls:'links',apikeys:'api',visits:'visits',blocked:'blocked',bots:'bots',users:'users',settings:'settings'};
+const ROUTE_PAGE={'':'dashboard',links:'urls',api:'apikeys',visits:'visits',blocked:'blocked',bots:'bots',users:'users',settings:'settings'};
+function routeState(){const m=location.pathname.match(/^\/(user|admin)\/dashboard(?:\/([a-z-]+))?\/?$/);return m?{admin:m[1]==='admin',page:ROUTE_PAGE[m[2]||'']||'dashboard'}:{admin:false,page:'dashboard'};}
+function dashboardPath(page){const suffix=ROUTE_SUFFIX[page]||'';return (ADMIN_MODE?'/admin':'/user')+'/dashboard'+(suffix?'/'+suffix:'');}
+function enterDashboard(page='dashboard',updateUrl=true){const ls=document.getElementById('login-screen');if(ls)ls.style.display='none';document.getElementById('app').style.display='block';updateRoleNavigation();gotoPage(page,updateUrl);}
 async function logout(){try{await fetch('/auth/logout',{method:'POST'});}catch(e){}USER=null;ADMIN_MODE=false;location.href='/';}
 function updateRoleNavigation(){const show=!!(USER&&USER.role==='admin'&&ADMIN_MODE);const item=document.getElementById('admin-users-nav'),section=document.getElementById('admin-nav-section'),sw=document.getElementById('dashboard-switch'),side=document.getElementById('sidebar-dashboard-switch');if(item)item.style.display=show?'flex':'none';if(section)section.style.display=show?'block':'none';if(sw){sw.style.display=USER&&USER.role==='admin'?'inline-flex':'none';sw.textContent=ADMIN_MODE?'Switch to User Dashboard':'Switch to Admin Dashboard';}if(side){side.style.display=USER&&USER.role==='admin'?'flex':'none';side.textContent=ADMIN_MODE?'Switch to User Dashboard':'Switch to Admin Dashboard';}}
-function switchDashboard(){if(!USER||USER.role!=='admin')return;ADMIN_MODE=!ADMIN_MODE;updateRoleNavigation();gotoPage('dashboard');}
+function switchDashboard(){if(!USER||USER.role!=='admin')return;ADMIN_MODE=!ADMIN_MODE;if(!ADMIN_MODE&&curPage==='users')curPage='dashboard';updateRoleNavigation();gotoPage(curPage);}
 function openUsersPage(){gotoPage('users');}
 const PAGE_NAV_MAP={dashboard:0,urls:1,apikeys:2,visits:3,blocked:4,bots:5,users:6,settings:7};
 const BNAV_PAGES=['dashboard','urls','apikeys','blocked','settings'];
 
-function gotoPage(page){
+function gotoPage(page,updateUrl=true){
   curPage=page;
+  if(page==='users'&&(!USER||USER.role!=='admin'||!ADMIN_MODE)){page='dashboard';curPage=page;}
+  const nextPath=dashboardPath(page);if(updateUrl&&location.pathname!==nextPath)history.pushState({page:page},'',nextPath);
   document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
   const navEls=document.querySelectorAll('.nav-item');
   const idx=PAGE_NAV_MAP[page];
@@ -828,12 +834,15 @@ function renderSettings(){
   '<label style="font-size:12px;color:var(--muted)"><input id="s-enabled" type="checkbox" checked> Enable external shortener</label>'+
   '<div style="font-size:10px;color:var(--muted);font-family:var(--mono);padding:10px;border-radius:8px;background:rgba(0,212,255,.04)">Your URL → Your shortener → Anti Bypass verification link</div>'+
   '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="saveShortenerConfig()">Save My Settings</button><button class="btn btn-danger btn-sm" onclick="clearShortenerConfig()">Clear Config</button></div></div></div></div>'+
+  (USER&&USER.role==='admin'&&ADMIN_MODE ? '<div class="card" style="grid-column:1/-1"><div class="card-hdr"><div><div class="card-title">Website Branding</div><div style="font-size:10px;color:var(--muted);margin-top:3px">Change the site name shown across the website.</div></div><span class="badge b-violet">ADMIN ONLY</span></div><div class="card-body"><div class="form-label">Website Name</div><input id="brand-name" type="text" maxlength="60" placeholder="Anti Bypass" style="width:100%;padding:10px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text)"><div style="font-size:10px;color:var(--muted);margin:8px 0 12px">Default: Anti Bypass · Maximum 60 characters.</div><button class="btn btn-primary" onclick="saveBrandConfig()">Save Website Name</button></div></div>' : '')+
   (USER&&USER.role==='admin'&&ADMIN_MODE ? '<div class="card" style="grid-column:1/-1"><div class="card-hdr"><div><div class="card-title">Global hCaptcha Configuration</div><div style="font-size:10px;color:var(--muted);margin-top:3px">Platform-wide keys used by all verification links. Admin only.</div></div><span class="badge b-violet">ADMIN ONLY</span></div><div class="card-body"><div id="hcaptcha-status" style="margin-bottom:14px;padding:10px 13px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);font-size:11px;color:var(--muted);font-family:var(--mono)">Loading hCaptcha status...</div><div style="display:flex;flex-direction:column;gap:10px"><div><div class="field-label">hCaptcha Site Key</div><input id="hc-site" type="text" autocomplete="off" placeholder="Enter hCaptcha site key" style="width:100%;padding:10px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text)"></div><div><div class="field-label">hCaptcha Secret Key</div><input id="hc-secret" type="password" autocomplete="new-password" placeholder="Leave blank to keep the saved secret" style="width:100%;padding:10px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text)"></div><label style="font-size:11px;color:var(--red)"><input id="hc-clear-secret" type="checkbox"> Clear saved secret key</label><div style="font-size:10px;color:var(--muted);font-family:var(--mono);padding:10px;border-radius:8px;background:rgba(0,212,255,.04)">Secret key is never displayed after saving. Leave it blank to keep the current secret.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" onclick="saveHcaptchaConfig()">Save hCaptcha Settings</button></div></div></div></div>' : '')+'<div class="card"><div class="card-hdr"><div class="card-title">Your API Endpoint</div></div><div class="card-body"><div class="code-block">'+origin+'/api?api={YOUR_API_KEY}&url={URL}&expiry=24</div><p style="color:var(--muted);font-size:11px;margin-top:10px">Your API keys and generated links belong to your account.</p></div></div>'+
   '<div class="card"><div class="card-hdr"><div class="card-title">Account Details</div></div><div class="card-body"><div style="font-size:12px;color:var(--muted)">Username: <b style="color:var(--text)">'+(USER?USER.username:'')+'</b><br>Email: '+(USER?USER.email:'')+'<br>Role: '+(USER?USER.role:'user')+'</div></div></div></div>');
   loadShortenerConfig();
-  if(USER&&USER.role==='admin'&&ADMIN_MODE)loadHcaptchaConfig();
+  if(USER&&USER.role==='admin'&&ADMIN_MODE){loadHcaptchaConfig();loadBrandConfig();}
 }
 
+async function loadBrandConfig(){try{const cfg=await api('/admin/branding');const el=document.getElementById('brand-name');if(el)el.value=cfg.name||'Anti Bypass';}catch(e){toast('Could not load branding: '+e.message,'err');}}
+async function saveBrandConfig(){const el=document.getElementById('brand-name');const name=el?el.value.trim():'';if(!name||name.length>60){toast('Enter a website name (1–60 characters).','err');return;}try{await api('/admin/branding','POST',{name});toast('Website branding saved ✓','ok');setTimeout(()=>location.reload(),500);}catch(e){toast(e.message,'err');}}
 async function loadHcaptchaConfig(){try{const cfg=await api('/admin/hcaptcha-config');const site=document.getElementById('hc-site'),bar=document.getElementById('hcaptcha-status');if(site)site.value=cfg.sitekey||'';if(bar){bar.textContent=cfg.secret_configured?'✓ hCaptcha keys are configured. Secret is stored securely.':'⚠ hCaptcha is not configured. Verification links will not pass CAPTCHA until keys are added.';bar.style.color=cfg.secret_configured?'var(--green)':'var(--amber)';}}catch(e){const bar=document.getElementById('hcaptcha-status');if(bar)bar.textContent='Could not load hCaptcha settings: '+e.message;}}
 async function saveHcaptchaConfig(){const site=document.getElementById('hc-site').value.trim(),secret=document.getElementById('hc-secret').value,clear=document.getElementById('hc-clear-secret').checked;if(!site&&!clear&&!secret){toast('Enter both hCaptcha keys, or choose Clear saved secret.','err');return;}try{await api('/admin/hcaptcha-config','POST',{sitekey:site,secret,clear_secret:clear});document.getElementById('hc-secret').value='';document.getElementById('hc-clear-secret').checked=false;toast('Global hCaptcha settings saved ✓','ok');loadHcaptchaConfig();}catch(e){toast(e.message,'err');}}
 
@@ -939,7 +948,8 @@ async function submitResetPassword(id){const password=document.getElementById('r
 async function regenerateUserKey(id){if(!confirm('Regenerate API key? All existing API keys for this user will be invalidated.'))return;try{const r=await api('/admin/users/regenerate-key','POST',{id:id});openModal('New API Key','<p style="font-size:11px;color:var(--muted);margin-bottom:10px">Old API keys have been invalidated. Copy this key now; it will not be shown again.</p><div class="apikey-key">'+htmlSafe(r.key)+'</div><button class="btn btn-primary" onclick="copyText(&quot;'+r.key+'&quot;)">Copy New Key</button>');}catch(e){toast(e.message,'err');}}
 async function deleteUser(id){if(!confirm('Delete this account and all of its links, analytics, API keys and settings? This cannot be undone.'))return;try{await api('/admin/users/delete','POST',{id:id});toast('Account deleted','ok');closeModal();USER_SELECTED=USER_SELECTED.filter(function(x){return x!==Number(id);});renderUsers(USER_PAGE);}catch(e){toast(e.message,'err');}}
 
-window.addEventListener('DOMContentLoaded',async()=>{try{const r=await fetch('/auth/me');if(r.ok){const d=await r.json();USER=d.user;enterDashboard();}}catch(e){}});
+window.addEventListener('DOMContentLoaded',async()=>{try{const r=await fetch('/auth/me');if(r.ok){const d=await r.json();USER=d.user;const st=routeState();ADMIN_MODE=st.admin&&USER.role==='admin';enterDashboard(st.page,false);}}catch(e){}});
+window.addEventListener('popstate',()=>{if(!USER)return;const st=routeState();ADMIN_MODE=st.admin&&USER.role==='admin';gotoPage(st.page,false);});
 </script>
 </body>
 </html>
