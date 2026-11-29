@@ -56,7 +56,7 @@ function render_verify(string $token,string $endpoint):never{
     $t=json_encode($token,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
     $ep=json_encode($endpoint,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
     $html= <<<'HTML'
-!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
@@ -256,138 +256,7 @@ function showError(msg) {
 }
 </script>
 </body>
-</html>"""
-
-
-from fastapi.responses import HTMLResponse
-
-@app.get("/", response_class=HTMLResponse)
-async def root():
-    return "<h1>Hello</h1>"
-
-@app.get("/health")
-async def health():
-    return {"ok": True}
-
-
-@app.get("/token", response_class=HTMLResponse)
-async def entry(t: str, request: Request):
-    if len(t) != TOKEN_LEN:
-        raise HTTPException(404, "Invalid token")
-    doc = await urls_col.find_one({"token": t})
-    if not doc:
-        raise HTTPException(404, "Not found")
-    if not doc.get("active", True):
-        raise HTTPException(403, "This link has been disabled")
-    ua = request.headers.get("User-Agent", "")
-    ip = client_ip(request)
-    is_bot, reason = detect_bot(ua, request)
-    if is_bot:
-        await log_visit(t, request, "bot", reason)
-        raise HTTPException(403, "Access denied")
-    if await block_col.find_one({"ip": ip}):
-        await log_visit(t, request, "blocked", "IP blocklist")
-        raise HTTPException(403, "Access denied")
-    await log_visit(t, request, "captcha_pending")
-    if doc.get("captcha_enabled", True):
-        return HTMLResponse(verify_html(t))
-    sid = secrets.token_urlsafe(40)
-    await sess_col.insert_one({
-        "sid": sid, "token": t, "target": doc["target_url"],
-        "expires": datetime.utcnow() + timedelta(hours=2), "ip": ip
-    })
-    return RedirectResponse(f"/p?s={sid}", status_code=302)
-
-
-@app.post("/api/verify")
-async def api_verify(request: Request):
-    body      = await request.json()
-    cap_token = body.get("cap", "")
-    url_token = body.get("t", "")
-    if not cap_token or not url_token or len(url_token) != TOKEN_LEN:
-        raise HTTPException(400, detail="Missing fields")
-    async with httpx.AsyncClient(verify=False) as c:
-        r = await c.post("https://hcaptcha.com/siteverify", data={
-            "secret":   HCAPTCHA_SECRET,
-            "response": cap_token,
-            "remoteip": client_ip(request)
-        })
-        result = r.json()
-    if not result.get("success"):
-        await log_visit(url_token, request, "captcha_fail", str(result.get("error-codes", [])))
-        return JSONResponse({"ok": False, "detail": "Captcha verification failed."}, status_code=403)
-    doc = await urls_col.find_one({"token": url_token})
-    if not doc:
-        return JSONResponse({"ok": False, "detail": "Token not found."}, status_code=404)
-    sid = secrets.token_urlsafe(40)
-    await sess_col.insert_one({
-        "sid": sid, "token": url_token, "target": doc["target_url"],
-        "expires": datetime.utcnow() + timedelta(hours=2),
-        "ip": client_ip(request)
-    })
-    await log_visit(url_token, request, "success")
-    return {"ok": True, "sid": sid}
-
-
-@app.get("/p")
-async def proxy(s: str, request: Request):
-    logger = logging.getLogger("teamdev.proxy")
-    sess   = await sess_col.find_one({"sid": s})
-    if not sess:
-        return HTMLResponse(_debug_page("Session Not Found",
-            f"SID <code>{s[:30]}…</code> does not exist.<br>Possible causes: expired, DB down, or SID mismatch."), status_code=403)
-    if sess["expires"] < datetime.utcnow():
-        return HTMLResponse(_debug_page("Session Expired",
-            f"Session expired at <code>{sess['expires']}</code>.<br>Sessions last 2 hours. Go back and verify again."), status_code=403)
-    target = sess["target"]
-    logger.info(f"[PROXY] Target: {target}")
-    try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=10, verify=False) as c:
-            probe       = await c.head(target, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"})
-            final_url   = str(probe.url)
-            server_hdr  = probe.headers.get("server", "").lower()
-            cf_mitigated = probe.headers.get("cf-mitigated", "")
-            is_cf = ("cf-ray" in probe.headers or "cf-cache-status" in probe.headers or "cloudflare" in server_hdr or cf_mitigated != "")
-            if is_cf or probe.status_code in (403, 406, 429, 503):
-                await sess_col.update_one({"sid": s}, {"$set": {"used": True, "expires": datetime.utcnow()})
-                return RedirectResponse(url=final_url, status_code=302)
-    except Exception as e:
-        logger.warning(f"[PROXY] Pre-check failed ({type(e).__name__}): {e}")
-
-    fwd_headers = {
-        k: v for k, v in request.headers.items()
-        if k.lower() not in ("host","cookie","x-forwarded-for","referer","origin","accept-encoding")
-    }
-    fwd_headers.update({
-        "User-Agent":      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Referer":         target,
-        "Origin":          "/".join(target.split("/")[:3]),
-    })
-
-    ct = "text/html; charset=utf-8"
-    try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=15, verify=False) as c:
-            probe       = await c.get(target, headers=fwd_headers)
-            diag_status = probe.status_code
-            diag_headers= dict(probe.headers)
-            diag_body   = probe.text[:2000]
-            ct          = probe.headers.get("content-type", "text/html")
-            cf_ray      = "cf-ray" in diag_headers
-            cf_cache    = "cf-cache-status" in diag_headers
-            is_cf       = cf_ray or cf_cache or "cloudflare" in diag_headers.get("server","").lower()
-            body_lower  = diag_body.lower()
-            is_cf_challenge = any(x in body_lower for x in ["just a moment","checking your browser","cf-browser-verification","challenge-platform","__cf_chl"])
-            hdr_rows = "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in sorted(diag_headers.items()))
-            debug_info = f"""
-<h3 style='margin:16px 0 8px;color:#f59e0b'>Response Headers</h3>
-<table style='width:100%;border-collapse:collapse;font-size:12px;font-family:monospace'>
-  <tr style='background:rgba(255,255,255,.05)'><th style='padding:6px 10px;text-align:left'>Header</th><th style='padding:6px 10px;text-align:left'>Value</th></tr>
-  {hdr_rows}
-</table>
-<h3 style='margin:16px 0 8px;color:#f59e0b'>Body Snippet</h3>
-<pre style='background:#0a0c14;border:1px solid #1c2035;border-radius:8px;padding:12px;font-size:11px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;color:#8892a4'>{diag_body[:1500].replace('<','&lt;').replace('>','&gt;')}</pre>
+</html>
 HTML;
     $html=str_replace(['__SITEKEY__','__ENDPOINT__','__TOKEN__'],[$site,$ep,$t],$html);
     header('Content-Type:text/html; charset=utf-8');
