@@ -24,9 +24,9 @@ if($needsSetup){header('Location: /install.php',true,302);exit;
  setup_page();
 }
 require_once $configFile;require_once $root.'/lib.php';
-ensure_user_status_schema();
 if($path==='/health')json_out(['ok'=>true]);
 try{
+ ensure_user_status_schema();
  if($path==='/'&&$method==='GET'){readfile($root.'/templates/home.html');exit;}
  if($path==='/login'&&$method==='GET'){readfile($root.'/login.html');exit;}
  if($path==='/sign-up'&&$method==='GET'){readfile($root.'/signup.html');exit;}
