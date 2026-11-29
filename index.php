@@ -24,12 +24,13 @@ if($needsSetup){header('Location: /install.php',true,302);exit;
  setup_page();
 }
 require_once $configFile;require_once $root.'/lib.php';
+function read_brand_page(string $file):never{$brand=htmlspecialchars(global_brand_config()['name'],ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');$html=file_get_contents($file);echo str_replace(['Anti Bypass','TeamDev'],[$brand,$brand],$html);exit;}
 if($path==='/health')json_out(['ok'=>true]);
 try{
  ensure_user_status_schema();
- if($path==='/'&&$method==='GET'){readfile($root.'/templates/home.html');exit;}
- if($path==='/login'&&$method==='GET'){readfile($root.'/login.html');exit;}
- if($path==='/sign-up'&&$method==='GET'){readfile($root.'/signup.html');exit;}
+ if($path==='/'&&$method==='GET'){read_brand_page($root.'/templates/home.html');}
+ if($path==='/login'&&$method==='GET'){read_brand_page($root.'/login.html');}
+ if($path==='/sign-up'&&$method==='GET'){read_brand_page($root.'/signup.html');}
  if(preg_match('#^/(user|admin)/dashboard(?:/([a-z-]+))?$#',$path,$dm)&&$method==='GET'){
   $du=session_user();if(!$du){header('Location:/login');exit;}
   $dashMode=$dm[1];$dashSection=$dm[2]??'';
