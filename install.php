@@ -61,7 +61,29 @@ if ($action === 'test-db' && $method === 'POST') {
         installer_json(['ok'=>true, 'message'=>'Database connection successful.']);
     } catch (Throwable $e) {
         error_log('Anti Bypass installer DB test: '.$e->getMessage());
-        installer_error('Could not connect to MySQL. Check host, database name, username and password, and confirm that the user has access to this database.', 400);
+        $detail = 'MySQL connection failed. ';
+        if ($e instanceof PDOException) {
+            $info = is_array($e->errorInfo ?? null) ? $e->errorInfo : [];
+            $driverCode = (string)($info[1] ?? '');
+            $state = (string)($info[0] ?? $e->getCode());
+            if (str_contains(strtolower($e->getMessage()), 'could not find driver')) {
+                $detail .= 'PHP PDO MySQL driver (pdo_mysql) is not enabled on this hosting account. Ask hosting support to enable it.';
+            } elseif ($driverCode === '1045' || $state === '28000') {
+                $detail .= 'MySQL rejected the username or password. In cPanel, use the complete database username (including account prefix) and reset/check its password.';
+            } elseif ($driverCode === '1049') {
+                $detail .= 'The database name was not found. Copy the exact database name from cPanel, including its account prefix.';
+            } elseif ($driverCode === '1044') {
+                $detail .= 'The MySQL user does not have permission to access this database. In cPanel → MySQL Databases, add the user to this database and grant ALL PRIVILEGES.';
+            } elseif ($driverCode === '2002' || $driverCode === '2003' || $driverCode === '2005') {
+                $detail .= 'The database host could not be reached or resolved. Check the DB host supplied by your hosting provider (often localhost, but not always).';
+            } else {
+                $detail .= 'Check the exact database host/name/user, database-user privileges, and whether the hosting server allows MySQL connections.';
+            }
+            $detail .= ' (SQLSTATE: '.preg_replace('/[^A-Za-z0-9]/', '', $state).'; MySQL code: '.preg_replace('/[^0-9]/', '', $driverCode).')';
+        } else {
+            $detail .= 'The PHP environment could not initialize the database connection. Ask hosting support to check PDO MySQL.';
+        }
+        installer_error($detail, 400);
     }
 }
 
