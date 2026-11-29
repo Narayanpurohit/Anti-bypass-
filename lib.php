@@ -25,6 +25,7 @@ $sqls=[
 "CREATE TABLE IF NOT EXISTS user_settings(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,setting_key VARCHAR(100) NOT NULL,value_json LONGTEXT NOT NULL,UNIQUE KEY uq_user_setting(user_id,setting_key)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
 ];
 foreach($sqls as $sql)$p->exec($sql);
+$q=$p->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='status'");$q->execute();if(!(int)$q->fetchColumn()){$p->exec("ALTER TABLE users ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'active' AFTER role");$p->exec("UPDATE users SET status=IF(is_active=1,'active','suspended')");}
 $cols=['users'=>['status'=>"VARCHAR(20) NOT NULL DEFAULT 'active'"],'urls'=>['user_id'=>'BIGINT UNSIGNED NULL'],'redirects'=>['user_id'=>'BIGINT UNSIGNED NULL'],'visits'=>['user_id'=>'BIGINT UNSIGNED NULL'],'blocked_ips'=>['user_id'=>'BIGINT UNSIGNED NULL'],'api_keys'=>['user_id'=>'BIGINT UNSIGNED NULL'],'link_sessions'=>['user_id'=>'BIGINT UNSIGNED NULL']];
 foreach($cols as $table=>$items)foreach($items as $col=>$def){$q=$p->prepare("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?");$q->execute([$table,$col]);if(!(int)$q->fetchColumn())$p->exec("ALTER TABLE ".$table." ADD COLUMN ".$col." ".$def);}
  $p->exec("UPDATE users SET status='suspended' WHERE is_active=0 AND status='active'");
@@ -35,6 +36,8 @@ foreach($cols as $table=>$items)foreach($items as $col=>$def){$q=$p->prepare("SE
  foreach(array_keys($singleIp) as $key)$p->exec("ALTER TABLE blocked_ips DROP INDEX ".$key);
  if(!$hasComposite)$p->exec("ALTER TABLE blocked_ips ADD UNIQUE KEY uq_block_user_ip(user_id,ip)");
 }
+
+function ensure_user_status_schema():void{static $done=false;if($done)return;$p=app_db();$q=$p->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='status'");if(!(int)$q->fetchColumn()){$p->exec("ALTER TABLE users ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'active' AFTER role");$p->exec("UPDATE users SET status=IF(is_active=1,'active','suspended')");}$done=true;}
 function session_user():?array{if(empty($_SESSION['user_id']))return null;$q=app_db()->prepare('SELECT id,username,email,role,is_active,status FROM users WHERE id=? LIMIT 1');$q->execute([(int)$_SESSION['user_id']]);$u=$q->fetch();if(!$u||!(int)$u['is_active']||(($u['status']??'active')!=='active')){$_SESSION=[];session_regenerate_id(true);return null;}return $u;}
 function require_user():array{$u=session_user();if(!$u)fail('Please log in to continue.',401);return $u;}
 function require_admin(array $u):void{if(($u['role']??'')!=='admin')fail('Admin permission required.',403);}
