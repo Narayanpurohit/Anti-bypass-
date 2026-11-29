@@ -13,7 +13,7 @@ HTML;exit;}
 $root=__DIR__;$configFile=$root.'/config.php';$path=rtrim(parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/','/')?:'/';if(isset($_GET['route'])&&is_string($_GET['route'])&&str_starts_with($_GET['route'],'/'))$path=rtrim($_GET['route'],'/')?:'/';$method=$_SERVER['REQUEST_METHOD']??'GET';
 $needsSetup=!is_file($configFile);
 if(!$needsSetup){require_once $configFile;try{$check=app_db();$hasUsers=$check->query("SHOW TABLES LIKE 'users'")->fetchColumn();if(!$hasUsers||(int)$check->query('SELECT COUNT(*) FROM users')->fetchColumn()===0)$needsSetup=true;}catch(Throwable $ignored){$needsSetup=true;}}
-if($needsSetup){
+if($needsSetup){header('Location: /install.php',true,302);exit;
  if($path==='/setup/test-db'&&$method==='POST'){$b=json_decode(file_get_contents('php://input'),true)?:[];$h=trim((string)($b['host']??''));$n=trim((string)($b['dbname']??''));$u=trim((string)($b['dbuser']??''));$pw=(string)($b['dbpass']??'');if(!$h||!preg_match('/^[A-Za-z0-9_]+$/',$n)||!$u)fail('Invalid database details.');try{new PDO('mysql:host='.$h.';dbname='.$n.';charset=utf8mb4',$u,$pw,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);json_out(['ok'=>true]);}catch(Throwable $e){fail('Could not connect to MySQL. Check host, database name, username and password.',400);}}
  if($path==='/setup/complete'&&$method==='POST'){
   $b=json_decode(file_get_contents('php://input'),true)?:[];$h=trim((string)($b['host']??''));$n=trim((string)($b['dbname']??''));$du=trim((string)($b['dbuser']??''));$dp=(string)($b['dbpass']??'');$un=trim((string)($b['username']??''));$em=strtolower(trim((string)($b['email']??'')));$pw=(string)($b['password']??'');$hsite=trim((string)($b['hcaptcha_sitekey']??''));$hsecret=trim((string)($b['hcaptcha_secret']??''));
