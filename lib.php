@@ -71,10 +71,12 @@ function apply_shortener(string $url,int $uid):string{$c=get_user_setting($uid,'
 function global_brand_config():array{$q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");$adminId=(int)$q->fetchColumn();$saved=$adminId?get_user_setting($adminId,'platform_branding'):null;$name=trim((string)($saved['name']??''));$description=trim((string)($saved['description']??''));return ['name'=>$name!==''?$name:'Anti Bypass','description'=>$description!==''?$description:'Smart Link Protection Made Simple.'];}
 function global_auth_security_config():array{
  $q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");$adminId=(int)$q->fetchColumn();
- $saved=$adminId?get_user_setting($adminId,'global_auth_security'):null;
+ $saved=(array)($adminId?get_user_setting($adminId,'global_auth_security'):[]);
  $mode=(string)($saved['signup_verification_mode']??'manual');
  if(!in_array($mode,['email','manual','none'],true))$mode='manual';
- return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>(array_key_exists('signup_page_enabled',(array)$saved)?(bool)$saved['signup_page_enabled']:true),'signup_verification_mode'=>$mode,'reset_password_mode'=>in_array(($saved['reset_password_mode']??'email'),['email','manual'],true)?$saved['reset_password_mode']:'email'];
+ $resetMode=(string)($saved['reset_password_mode']??'email');
+ if(!in_array($resetMode,['email','manual'],true))$resetMode='email';
+ return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>(array_key_exists('signup_page_enabled',$saved)?(bool)$saved['signup_page_enabled']:true),'signup_verification_mode'=>$mode,'reset_password_mode'=>$resetMode];
 }
 function global_admin_id():int{$q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");return (int)$q->fetchColumn();}
 function smtp_secret_key():string{return hash('sha256',(defined('DB_PASS')?DB_PASS:'').':'.(defined('DB_NAME')?DB_NAME:'anti-bypass'),true);}
