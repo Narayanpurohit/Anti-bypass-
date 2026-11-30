@@ -73,7 +73,7 @@ function global_auth_security_config():array{
  $saved=$adminId?get_user_setting($adminId,'global_auth_security'):null;
  $mode=(string)($saved['signup_verification_mode']??'manual');
  if(!in_array($mode,['email','manual','none'],true))$mode='manual';
- return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>!empty($saved['signup_page_enabled']),'signup_verification_mode'=>$mode];
+ return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>(array_key_exists('signup_page_enabled',(array)$saved)?(bool)$saved['signup_page_enabled']:true),'signup_verification_mode'=>$mode];
 }
 function global_hcaptcha_config():array{$q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");$adminId=(int)$q->fetchColumn();$saved=$adminId?get_user_setting($adminId,'global_hcaptcha'):null;return ['sitekey'=>(string)($saved['sitekey']??(defined('HCAPTCHA_SITEKEY')?HCAPTCHA_SITEKEY:'')),'secret'=>(string)($saved['secret']??(defined('HCAPTCHA_SECRET')?HCAPTCHA_SECRET:''))];}
 function captcha_valid(string $v):bool{$cfg=global_hcaptcha_config();if($cfg['secret']==='')return false;$ch=curl_init('https://api.hcaptcha.com/siteverify');curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>http_build_query(['secret'=>$cfg['secret'],'response'=>$v,'remoteip'=>request_ip()]),CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>12]);$r=curl_exec($ch);$d=json_decode((string)$r,true);return is_array($d)&&!empty($d['success']);}
