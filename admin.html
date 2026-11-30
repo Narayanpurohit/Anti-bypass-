@@ -421,10 +421,10 @@ function statusBadge(s){
 }
 
 /* ── DASHBOARD ─────────────────────────────────────────────────────────────── */
-async function renderDashboard(){
+let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['week','month','year'].includes(v)?v:'week';renderDashboard();}\nasync function renderDashboard(){
   document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading dashboard...</div>';
   try{
-    const d=await api(`/admin/stats?password=${encodeURIComponent(PWD)}`);
+    const d=await api(`/admin/stats?period=${encodeURIComponent(DASH_PERIOD)}&password=${encodeURIComponent(PWD)}`);
     const s=d.summary||{};
     const adminStats=ADMIN_MODE?'<div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-val c-blue">'+(s.total_users||0)+'</div><div class="stat-icon">♙</div></div><div class="stat-card"><div class="stat-label">Active Users</div><div class="stat-val c-green">'+(s.active_users||0)+'</div><div class="stat-icon">✓</div></div><div class="stat-card"><div class="stat-label">Suspended Users</div><div class="stat-val c-red">'+(s.suspended_users||0)+'</div><div class="stat-icon">⊘</div></div><div class="stat-card"><div class="stat-label">Pending Users</div><div class="stat-val c-amber">'+(s.pending_users||0)+'</div><div class="stat-icon">◷</div></div><div class="stat-card"><div class="stat-label">New This Month</div><div class="stat-val c-purple">'+(s.new_users_month||0)+'</div><div class="stat-icon">✦</div></div>':'';
     // 7-day timeline
@@ -452,7 +452,7 @@ async function renderDashboard(){
     setMain(`
       <div class="page-hdr">
         <div><div class="page-title">${ADMIN_MODE?'Admin Dashboard':'User Dashboard'}</div><div class="page-sub">${ADMIN_MODE?'Platform-wide analytics and user overview':'Your links, analytics and account overview'}</div></div>
-        <div class="hdr-actions"><button id="dashboard-switch" class="btn btn-primary btn-sm" style="display:none" onclick="switchDashboard()">Admin Dashboard</button><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">⟳ Refresh</button></div>
+        <div class="hdr-actions"><select aria-label="Analytics period" onchange="setDashboardPeriod(this.value)" style="padding:7px 10px;border-radius:8px;background:#0b0d18;color:var(--text);border:1px solid var(--b2);font-size:11px"><option value="week" ${DASH_PERIOD==='week'?'selected':''}>Week</option><option value="month" ${DASH_PERIOD==='month'?'selected':''}>Month</option><option value="year" ${DASH_PERIOD==='year'?'selected':''}>Year</option></select><button id="dashboard-switch" class="btn btn-primary btn-sm" style="display:none" onclick="switchDashboard()">Admin Dashboard</button><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">⟳ Refresh</button></div>
       </div>
       <div class="stat-grid">
         <div class="stat-card"><div class="stat-label">Total Links</div><div class="stat-val c-blue">${s.total_urls||0}</div><div class="stat-icon">⛓</div></div>
@@ -466,7 +466,7 @@ async function renderDashboard(){
       </div>
       <div class="section-grid">
         <div class="card">
-          <div class="card-hdr"><div class="card-title">7-Day Visit Timeline</div></div>
+          <div class="card-hdr"><div class="card-title">${DASH_PERIOD.charAt(0).toUpperCase()+DASH_PERIOD.slice(1)} Visit Timeline</div></div>
           <div class="card-body">
             ${tl.length?`<div class="tl-wrap">${tlBars}</div><div class="tl-labels">${tlLabels}</div>`:'<div class="empty"><p>No visit data yet</p></div>'}
           </div>
