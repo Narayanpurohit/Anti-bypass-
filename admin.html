@@ -327,7 +327,7 @@ function closeSidebar(){document.getElementById('sidebar').classList.remove('ope
 async function doLogin(){
  const email=document.getElementById('email-input').value.trim(),pwd=document.getElementById('pwd-input').value;
  if(!email||!pwd)return;const err=document.getElementById('login-err'),btn=document.querySelector('.login-btn');err.textContent='';btn.textContent='Checking...';btn.disabled=true;
- try{const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identity:email,password:pwd})});const d=await r.json();if(!r.ok)throw Error(d.detail||'Invalid email/username or password');USER=d.user;PWD='';ADMIN_MODE=false;enterDashboard();}
+ try{const r=await fetch('/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identity:email,password:pwd})});const raw=await r.text();let d;try{d=JSON.parse(raw);}catch(_){throw Error('Server returned an invalid response. Please check the server error log or try again.');}if(!r.ok)throw Error(d.detail||'Invalid email/username or password');if(!d.user)throw Error('Login response did not include a user account.');USER=d.user;PWD='';ADMIN_MODE=d.user.role==='admin';enterDashboard();}
  catch(e){err.textContent='✗ '+e.message;btn.textContent='Sign In';btn.disabled=false;}
 }
 const ROUTE_SUFFIX={dashboard:'',urls:'links',apikeys:'api',visits:'visits',blocked:'blocked',bots:'bots',users:'users',settings:'settings'};
