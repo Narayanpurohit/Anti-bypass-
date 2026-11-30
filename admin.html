@@ -421,7 +421,8 @@ function statusBadge(s){
 }
 
 /* ── DASHBOARD ─────────────────────────────────────────────────────────────── */
-let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['week','month','year'].includes(v)?v:'week';renderDashboard();}\nasync function renderDashboard(){
+let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['week','month','year'].includes(v)?v:'week';renderDashboard();}
+async function renderDashboard(){
   document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading dashboard...</div>';
   try{
     const d=await api(`/admin/stats?period=${encodeURIComponent(DASH_PERIOD)}&password=${encodeURIComponent(PWD)}`);
