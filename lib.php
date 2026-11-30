@@ -39,7 +39,16 @@ foreach($cols as $table=>$items)foreach($items as $col=>$def){$q=$p->prepare("SE
  if(!$hasComposite)$p->exec("ALTER TABLE blocked_ips ADD UNIQUE KEY uq_block_user_ip(user_id,ip)");
 }
 
-function ensure_user_status_schema():void{static $done=false;if($done)return;$p=app_db();$q=$p->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='status'");if(!(int)$q->fetchColumn()){$p->exec("ALTER TABLE users ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'active' AFTER role");$p->exec("UPDATE users SET status=IF(is_active=1,'active','suspended')");}$done=true;}
+function ensure_user_status_schema():void{
+ static $done=false;if($done)return;$p=app_db();
+ $q=$p->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='status'");
+ if(!(int)$q->fetchColumn()){$p->exec("ALTER TABLE users ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'active' AFTER role");$p->exec("UPDATE users SET status=IF(is_active=1,'active','suspended')");}
+ $q=$p->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='full_name'");
+ if(!(int)$q->fetchColumn())$p->exec("ALTER TABLE users ADD COLUMN full_name VARCHAR(120) NOT NULL DEFAULT '' AFTER username");
+ $p->exec("CREATE TABLE IF NOT EXISTS signup_verifications(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,token_hash CHAR(64) NOT NULL UNIQUE,expires_at DATETIME NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX idx_signup_verification_user(user_id),INDEX idx_signup_verification_expiry(expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+ $p->exec("CREATE TABLE IF NOT EXISTS signup_attempts(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,ip VARCHAR(45) NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX idx_signup_attempt_ip_time(ip,created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+ $done=true;
+}
 function session_user():?array{if(empty($_SESSION['user_id']))return null;$q=app_db()->prepare('SELECT id,username,email,role,is_active,status FROM users WHERE id=? LIMIT 1');$q->execute([(int)$_SESSION['user_id']]);$u=$q->fetch();if(!$u||!(int)$u['is_active']||(($u['status']??'active')!=='active')){$_SESSION=[];session_regenerate_id(true);return null;}return $u;}
 function require_user():array{$u=session_user();if(!$u)fail('Please log in to continue.',401);return $u;}
 function require_admin(array $u):void{if(($u['role']??'')!=='admin')fail('Admin permission required.',403);}
