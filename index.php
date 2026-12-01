@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+// Never let PHP warnings/notices corrupt JSON responses consumed by login, signup and password-reset clients.
+ini_set('display_errors','0');ini_set('log_errors','1');
 date_default_timezone_set('UTC');
 $isHttps=(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')||((int)($_SERVER['SERVER_PORT']??0)===443);
 ini_set('session.use_strict_mode','1');session_name('antibypass_session');session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>$isHttps,'httponly'=>true,'samesite'=>'Lax']);if(session_status()!==PHP_SESSION_ACTIVE)session_start();
