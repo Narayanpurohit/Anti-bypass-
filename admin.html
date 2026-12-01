@@ -227,6 +227,33 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
 .t-ok{background:rgba(0,229,160,.12);border:1px solid rgba(0,229,160,.25);color:var(--green);}
 .t-err{background:rgba(255,77,109,.12);border:1px solid rgba(255,77,109,.25);color:var(--red);}
 .t-info{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.25);color:var(--cyan);}
+
+/* LIGHT THEME */
+:root[data-theme="light"]{
+ --bg:#f3f6fc;--s1:#ffffff;--s2:#edf2fa;--b1:#dce4f0;--b2:#cbd6e6;--b3:#b8c6da;
+ --text:#172238;--muted:#64748b;--dim:#94a3b8;
+}
+:root[data-theme="light"] body{background:var(--bg);color:var(--text)}
+:root[data-theme="light"] body::before{background:radial-gradient(ellipse 70% 50% at 0% 0%,rgba(139,92,246,.055),transparent 55%),radial-gradient(ellipse 50% 40% at 100% 100%,rgba(0,160,200,.045),transparent 55%)}
+:root[data-theme="light"] body::after{background-image:linear-gradient(rgba(40,70,110,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(40,70,110,.035) 1px,transparent 1px)}
+:root[data-theme="light"] .sidebar,:root[data-theme="light"] .mobile-header,:root[data-theme="light"] .bottom-nav{background:rgba(255,255,255,.96);border-color:var(--b1)}
+:root[data-theme="light"] .login-card,:root[data-theme="light"] .modal-card,:root[data-theme="light"] .stat-card,:root[data-theme="light"] .card,:root[data-theme="light"] .panel,:root[data-theme="light"] .chart-card,:root[data-theme="light"] .table-wrap{background:#fff;color:var(--text);border-color:var(--b1);box-shadow:0 8px 28px rgba(30,50,80,.06)}
+:root[data-theme="light"] .nav-item,:root[data-theme="light"] .bnav-item,:root[data-theme="light"] .sb-tag,:root[data-theme="light"] .page-sub,:root[data-theme="light"] .stat-label{color:var(--muted)}
+:root[data-theme="light"] .nav-item:hover,:root[data-theme="light"] .nav-item.active{background:#eaf2fb;color:#087e9e}
+:root[data-theme="light"] input,:root[data-theme="light"] select,:root[data-theme="light"] textarea{background:#f8fafd!important;color:var(--text)!important;border-color:var(--b2)!important}
+:root[data-theme="light"] .login-input{background:#f8fafd;border-color:var(--b2);color:var(--text)}
+:root[data-theme="light"] .login-logo{background:linear-gradient(135deg,#172238 25%,#0788a7 100%);-webkit-background-clip:text;background-clip:text}
+:root[data-theme="light"] .login-sub,:root[data-theme="light"] .modal-title,:root[data-theme="light"] .page-title{color:var(--text)}
+:root[data-theme="light"] .logout-btn,:root[data-theme="light"] .btn-ghost{background:#f8fafd;color:var(--text);border-color:var(--b2)}
+:root[data-theme="light"] .server-status{color:#16845e}
+:root[data-theme="light"] .table th{background:#edf2fa;color:#52627a}
+:root[data-theme="light"] .table td{border-color:#e6edf5;color:var(--text)}
+:root[data-theme="light"] .modal-close,:root[data-theme="light"] .hamburger{color:var(--text)}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 11px;border:1px solid var(--b2);border-radius:9px;background:var(--s2);color:var(--text);font:600 11px var(--sans);cursor:pointer;white-space:nowrap}
+.theme-toggle:hover{border-color:var(--cyan)}
+.sb-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mobile-header .theme-toggle{margin-left:auto;margin-right:10px}
+
 </style>
 </head>
 <body>
@@ -266,6 +293,7 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
           <div class="sb-tag">Multi-user Dashboard</div>
         </div>
       </div>
+      <button class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Switch color theme"><span id="theme-icon">☀</span><span id="theme-label">Light</span></button>
     </div>
     <nav class="sb-nav">
       <div class="nav-section">Main</div>
@@ -289,6 +317,7 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
 
   <div class="mobile-header">
     <span class="mobile-brand">Anti Bypass</span>
+    <button class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Switch color theme"><span class="theme-mobile-icon">☀</span></button>
     <button class="hamburger" onclick="toggleSidebar()">☰</button>
   </div>
 
@@ -316,6 +345,20 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
 <div id="toasts"></div>
 
 <script>
+
+const THEME_KEY='anti-bypass-dashboard-theme';
+function applyTheme(theme){
+ const selected=theme==='light'?'light':'dark';
+ document.documentElement.setAttribute('data-theme',selected);
+ try{localStorage.setItem(THEME_KEY,selected);}catch(_){}
+ document.querySelectorAll('#theme-icon').forEach(el=>el.textContent=selected==='dark'?'☀':'☾');
+ document.querySelectorAll('#theme-label').forEach(el=>el.textContent=selected==='dark'?'Light':'Dark');
+ document.querySelectorAll('.theme-mobile-icon').forEach(el=>el.textContent=selected==='dark'?'☀':'☾');
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=selected==='light'?'#f3f6fc':'#060810';
+}
+function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
+(function(){let saved='dark';try{saved=localStorage.getItem(THEME_KEY)||'dark';}catch(_){}applyTheme(saved);})();
+
 let PWD = '';
 let USER = null;
 let ADMIN_MODE = false;
