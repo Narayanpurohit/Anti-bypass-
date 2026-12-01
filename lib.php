@@ -9,7 +9,6 @@ function app_db(): PDO {
   $q=$pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='full_name'");
   if(!(int)$q->fetchColumn())$pdo->exec("ALTER TABLE users ADD COLUMN full_name VARCHAR(120) NOT NULL DEFAULT '' AFTER username");
   $pdo->exec("CREATE TABLE IF NOT EXISTS signup_verifications(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,token_hash CHAR(64) NOT NULL UNIQUE,expires_at DATETIME NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX idx_signup_verification_user(user_id),INDEX idx_signup_verification_expiry(expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-  $pdo->exec("CREATE TABLE IF NOT EXISTS password_resets(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,user_id BIGINT UNSIGNED NOT NULL,token_hash CHAR(64) NOT NULL UNIQUE,expires_at DATETIME NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX idx_password_reset_user(user_id),INDEX idx_password_reset_expiry(expires_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $pdo->exec("CREATE TABLE IF NOT EXISTS signup_attempts(id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,ip VARCHAR(45) NOT NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX idx_signup_attempt_ip_time(ip,created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
   $statusReady=true;
  }
@@ -74,9 +73,7 @@ function global_auth_security_config():array{
  $saved=(array)($adminId?get_user_setting($adminId,'global_auth_security'):[]);
  $mode=(string)($saved['signup_verification_mode']??'manual');
  if(!in_array($mode,['email','manual','none'],true))$mode='manual';
- $resetMode=(string)($saved['reset_password_mode']??'email');
- if(!in_array($resetMode,['email','manual'],true))$resetMode='email';
- return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>(array_key_exists('signup_page_enabled',$saved)?(bool)$saved['signup_page_enabled']:true),'signup_verification_mode'=>$mode,'reset_password_mode'=>$resetMode];
+ return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>(array_key_exists('signup_page_enabled',$saved)?(bool)$saved['signup_page_enabled']:true),'signup_verification_mode'=>$mode];
 }
 function global_admin_id():int{$q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");return (int)$q->fetchColumn();}
 function smtp_secret_key():string{return hash('sha256',(defined('DB_PASS')?DB_PASS:'').':'.(defined('DB_NAME')?DB_NAME:'anti-bypass'),true);}
