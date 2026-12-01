@@ -15,7 +15,7 @@ function app_db(): PDO {
  }
  return $pdo;
 }
-function json_out($data,int $status=200):never{http_response_code($status);header('Content-Type: application/json; charset=utf-8');echo json_encode($data,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;}
+function json_out($data,int $status=200):never{while(ob_get_level()>0){@ob_end_clean();}http_response_code($status);header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');header('Pragma: no-cache');$json=json_encode($data,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);if($json===false){http_response_code(500);$json='{"detail":"Could not encode server response."}';}echo $json;exit;}
 function request_body():array{$d=json_decode(file_get_contents('php://input'),true);return is_array($d)?$d:[];}
 function fail(string $m,int $s=400):never{json_out(['detail'=>$m],$s);}
 function esc(string $v):string{return htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
