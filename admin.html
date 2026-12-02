@@ -484,8 +484,9 @@ function updateGeoFilters(){
  const country=document.getElementById('geo-country')?.value||'',state=document.getElementById('geo-state')?.value||'',city=document.getElementById('geo-city')?.value||'';
  const states=[...new Set(GEO_POINTS.filter(x=>!country||x.country===country).map(x=>x.state).filter(x=>x&&x!=='Unknown'))].sort();
  const cities=[...new Set(GEO_POINTS.filter(x=>(!country||x.country===country)&&(!state||x.state===state)).map(x=>x.city).filter(x=>x&&x!=='Unknown'))].sort();
- geoSelectOptions('geo-state',states,'State',state);geoSelectOptions('geo-city',cities,'City',city);
- const filtered=GEO_POINTS.filter(x=>(!country||x.country===country)&&(!state||x.state===state)&&(!city||x.city===city));
+ geoSelectOptions('geo-state',states,'State',state);const selectedState=document.getElementById('geo-state')?.value||'';
+ const validCities=[...new Set(GEO_POINTS.filter(x=>(!country||x.country===country)&&(!selectedState||x.state===selectedState)).map(x=>x.city).filter(x=>x&&x!=='Unknown'))].sort();geoSelectOptions('geo-city',validCities,'City',city);const selectedCity=document.getElementById('geo-city')?.value||'';
+ const filtered=GEO_POINTS.filter(x=>(!country||x.country===country)&&(!selectedState||x.state===selectedState)&&(!selectedCity||x.city===selectedCity));
  renderGeoPoints(filtered);
 }
 function renderGeoPoints(points){
@@ -499,14 +500,14 @@ function renderGeoPoints(points){
  const list=document.getElementById('geo-location-list');if(list){list.innerHTML=points.slice().sort((a,b)=>Number(b.count)-Number(a.count)).slice(0,12).map(x=>'<div class="geo-location-row"><span class="geo-location-name">'+htmlSafe([x.city,x.state,x.country].filter(Boolean).join(', '))+'</span><span class="geo-location-count">'+Number(x.count).toLocaleString()+'</span></div>').join('')||'<div class="empty"><p>No geolocated visits for this selection yet.</p></div>';}
  setTimeout(()=>GEO_MAP&&GEO_MAP.invalidateSize(),80);
 }
-function initGeoAnalytics(points){GEO_POINTS=Array.isArray(points)?points:[];const countries=[...new Set(GEO_POINTS.map(x=>x.country).filter(x=>x&&x!=='Unknown'))].sort();geoSelectOptions('geo-country',countries,'Country','');geoSelectOptions('geo-state',[],'State','');geoSelectOptions('geo-city',[],'City','');updateGeoFilters();}
+function initGeoAnalytics(points){if(GEO_MAP){GEO_MAP.remove();GEO_MAP=null;GEO_MARKERS=null;}GEO_POINTS=Array.isArray(points)?points:[];const countries=[...new Set(GEO_POINTS.map(x=>x.country).filter(x=>x&&x!=='Unknown'))].sort();geoSelectOptions('geo-country',countries,'Country','');geoSelectOptions('geo-state',[],'State','');geoSelectOptions('geo-city',[],'City','');updateGeoFilters();}
 let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['today','week','month','year'].includes(v)?v:'week';renderDashboard();}
 async function renderDashboard(){
   document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading dashboard...</div>';
   try{
     const d=await api(`/admin/stats?period=${encodeURIComponent(DASH_PERIOD)}&password=${encodeURIComponent(PWD)}`);
     const s=d.summary||{};
-    const adminStats=ADMIN_MODE?'<div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-val c-blue">'+(s.total_users||0)+'</div><div class="stat-icon">♙</div></div><div class="stat-card"><div class="stat-label">Active Users</div><div class="stat-val c-green">'+(s.active_users||0)+'</div><div class="stat-icon">✓</div></div><div class="stat-card"><div class="stat-label">Suspended Users</div><div class="stat-val c-red">'+(s.suspended_users||0)+'</div><div class="stat-icon">⊘</div></div><div class="stat-card"><div class="stat-label">Pending Users</div><div class="stat-val c-amber">'+(s.pending_users||0)+'</div><div class="stat-icon">◷</div></div><div class="stat-card"><div class="stat-label">New This Month</div><div class="stat-val c-purple">'+(s.new_users_month||0)+'</div><div class="stat-icon">✦</div></div>':'';
+    const adminStats=ADMIN_MODE?'<div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-val c-blue">'+(s.total_users||0)+'</div><div class="stat-icon">♙</div></div><div class="stat-card"><div class="stat-label">Active Users</div><div class="stat-val c-green">'+(s.active_users||0)+'</div><div class="stat-icon">✓</div></div><div class="stat-card"><div class="stat-label">Suspended Users</div><div class="stat-val c-red">'+(s.suspended_users||0)+'</div><div class="stat-icon">⊘</div></div><div class="stat-card"><div class="stat-label">Pending Users</div><div class="stat-val c-amber">'+(s.pending_users||0)+'</div><div class="stat-icon">◷</div></div><div class="stat-card"><div class="stat-label">New This Month</div><div class="stat-val c-purple">'+(s.new_users_month||0)+'</div><div class="stat-icon">✦</div></div><div class="stat-card"><div class="stat-label">Geolocated Visits</div><div class="stat-val c-cyan">'+(s.geo_visits||0)+'</div><div class="stat-icon">⌖</div></div>':'';
     // 7-day timeline
     const tl=d.timeline||[];
     const maxTL=Math.max(...tl.map(x=>x.count),1);
