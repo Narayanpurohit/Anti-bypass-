@@ -90,6 +90,7 @@ function global_auth_security_config():array{
  if(!in_array($mode,['email','manual','none'],true))$mode='manual';
  return ['login_captcha_enabled'=>!empty($saved['login_captcha_enabled']),'signup_captcha_enabled'=>!empty($saved['signup_captcha_enabled']),'signup_page_enabled'=>(array_key_exists('signup_page_enabled',$saved)?(bool)$saved['signup_page_enabled']:true),'signup_verification_mode'=>$mode];
 }
+function global_user_location_analytics_enabled():bool{$id=global_admin_id();if(!$id)return false;$v=get_user_setting($id,'global_location_analytics');return array_key_exists('enabled',(array)$v)?(bool)$v['enabled']:true;}
 function global_admin_id():int{$q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");return (int)$q->fetchColumn();}
 function smtp_secret_key():string{return hash('sha256',(defined('DB_PASS')?DB_PASS:'').':'.(defined('DB_NAME')?DB_NAME:'anti-bypass'),true);}
 function smtp_encrypt(string $v):string{if($v==='')return '';if(!function_exists('openssl_encrypt'))throw new RuntimeException('OpenSSL is required.');$iv=random_bytes(12);$tag='';$ct=openssl_encrypt($v,'aes-256-gcm',smtp_secret_key(),OPENSSL_RAW_DATA,$iv,$tag);if($ct===false)throw new RuntimeException('Could not encrypt SMTP password.');return base64_encode($iv.$tag.$ct);}
