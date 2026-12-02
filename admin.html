@@ -748,13 +748,10 @@ async function renderAPIKeys(){
           <button class="btn btn-primary" onclick="openCreateAPIKey()">+ Create Key</button>
         </div>
       </div>
-      <div class="card" style="margin-bottom:16px">
-        <div class="card-hdr"><div class="card-title">API Usage Format</div></div>
-        <div class="card-body">
-          <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:8px">GET request format:</div>
-          <div class="code-block">${window.location.origin}/api?api={YOUR_API_KEY}&url={TARGET_URL}&format=json</div>
-          <div style="font-size:10px;color:var(--muted);margin-top:10px">Response: <code style="font-family:var(--mono);font-size:10px;color:var(--cyan)">{"status":"success","shortenedUrl":"..."}</code></div>
-          <div style="margin-top:8px;font-size:10px;color:var(--muted);font-family:var(--mono)">If <code style="color:var(--cyan)">api</code> param is omitted, the endpoint still works (unauthenticated mode).</div>
+      <div class="card" style="margin-bottom:16px;overflow:hidden">
+        <div class="card-body" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px">
+          <div style="min-width:0;flex:1"><div style="font-size:14px;font-weight:800;color:var(--text)">Integrate Anti Bypass with your app</div><div style="font-size:11px;color:var(--muted);margin-top:4px">View endpoint details, parameters, authentication, examples and response codes in the API documentation.</div></div>
+          <a href="/api-docs.html" class="btn btn-primary" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:150px;max-width:100%;text-decoration:none;white-space:nowrap;flex-shrink:0;padding:11px 18px">API Guide <span aria-hidden="true">↗</span></a>
         </div>
       </div>
       ${items||'<div class="empty"><div class="ei">⚿</div><p>No API keys yet.<br>Create one to use the /api endpoint.</p></div>'}
