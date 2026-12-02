@@ -507,7 +507,7 @@ async function renderDashboard(){
   try{
     const d=await api(`/admin/stats?period=${encodeURIComponent(DASH_PERIOD)}&password=${encodeURIComponent(PWD)}`);
     const s=d.summary||{};
-    const adminStats=ADMIN_MODE?'<div class="stat-card"><div class="stat-label">Total Users (Current)</div><div class="stat-val c-blue">'+(s.total_users||0)+'</div><div class="stat-icon">♙</div></div><div class="stat-card"><div class="stat-label">Active Users (Current)</div><div class="stat-val c-green">'+(s.active_users||0)+'</div><div class="stat-icon">✓</div></div><div class="stat-card"><div class="stat-label">Suspended Users (Current)</div><div class="stat-val c-red">'+(s.suspended_users||0)+'</div><div class="stat-icon">⊘</div></div><div class="stat-card"><div class="stat-label">Pending Users (Current)</div><div class="stat-val c-amber">'+(s.pending_users||0)+'</div><div class="stat-icon">◷</div></div><div class="stat-card"><div class="stat-label">New Users (Selected Period)</div><div class="stat-val c-purple">'+(s.new_users_month||0)+'</div><div class="stat-icon">✦</div></div><div class="stat-card"><div class="stat-label">Geolocated Visits</div><div class="stat-val c-cyan">'+(s.geo_visits||0)+'</div><div class="stat-icon">⌖</div></div>':'';
+    const adminStats=ADMIN_MODE?'<div class="stat-card"><div class="stat-label">Total Users (Current)</div><div class="stat-val c-blue">'+(s.total_users||0)+'</div><div class="stat-icon">♙</div></div><div class="stat-card"><div class="stat-label">Active Users (Current)</div><div class="stat-val c-green">'+(s.active_users||0)+'</div><div class="stat-icon">✓</div></div><div class="stat-card"><div class="stat-label">Suspended Users (Current)</div><div class="stat-val c-red">'+(s.suspended_users||0)+'</div><div class="stat-icon">⊘</div></div><div class="stat-card"><div class="stat-label">Pending Users (Current)</div><div class="stat-val c-amber">'+(s.pending_users||0)+'</div><div class="stat-icon">◷</div></div><div class="stat-card"><div class="stat-label">New Users (Selected Period)</div><div class="stat-val c-purple">'+(s.new_users_month||0)+'</div><div class="stat-icon">✦</div></div><div class="stat-card"><div class="stat-label">Geolocated Visits</div><div class="stat-val c-cyan">'+(s.geo_visits||0)+'</div><div class="stat-icon">⌖</div></div><div class="stat-card"><div class="stat-label">Paused Links</div><div class="stat-val c-amber">'+(s.total_paused_links||0)+'</div><div class="stat-icon">Ⅱ</div></div><div class="stat-card"><div class="stat-label">Deleted Links</div><div class="stat-val c-red">'+(s.total_deleted_links||0)+'</div><div class="stat-icon">✕</div></div>':'';
     // Timeline follows the selected analytics period
     const tl=d.timeline||[];
     const maxTL=Math.max(...tl.map(x=>x.count),1);
@@ -537,7 +537,7 @@ async function renderDashboard(){
         <div class="hdr-actions"><select aria-label="Analytics period" onchange="setDashboardPeriod(this.value)" style="padding:7px 10px;border-radius:8px;background:#0b0d18;color:var(--text);border:1px solid var(--b2);font-size:11px"><option value="today" ${DASH_PERIOD==='today'?'selected':''}>Today</option><option value="week" ${DASH_PERIOD==='week'?'selected':''}>Week</option><option value="month" ${DASH_PERIOD==='month'?'selected':''}>Month</option><option value="year" ${DASH_PERIOD==='year'?'selected':''}>Year</option></select><button id="dashboard-switch" class="btn btn-primary btn-sm" style="display:none" onclick="switchDashboard()">Admin Dashboard</button><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">⟳ Refresh</button></div>
       </div>
       <div class="stat-grid">
-        <div class="stat-card"><div class="stat-label">Total Links</div><div class="stat-val c-blue">${s.total_urls||0}</div><div class="stat-icon">⛓</div></div>
+        <div class="stat-card"><div class="stat-label">Total Links</div><div class="stat-val c-blue">${s.total_urls||0}</div><div class="stat-icon">⛓</div></div>${ADMIN_MODE?'':`<div class="stat-card"><div class="stat-label">Paused Links</div><div class="stat-val c-amber">${s.total_paused_links||0}</div><div class="stat-icon">Ⅱ</div></div>`}
         <div class="stat-card"><div class="stat-label">Total Clicks</div><div class="stat-val c-purple">${s.total_clicks||0}</div><div class="stat-icon">◎</div></div>
         <div class="stat-card"><div class="stat-label">Verified</div><div class="stat-val c-green">${s.total_visits||0}</div><div class="stat-icon">✓</div></div>
         <div class="stat-card"><div class="stat-label">Total Unique Users</div><div class="stat-val c-cyan">${s.total_unique_users||0}</div><div class="stat-icon">♙</div></div>
@@ -589,51 +589,40 @@ async function renderDashboard(){
 }
 
 /* ── URLS ─────────────────────────────────────────────────────────────────── */
-async function renderURLs(){
-  document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading links...</div>';
-  try{
-    const urls=await api(`/admin/go-links?password=${encodeURIComponent(PWD)}`);
-    const now=Date.now();
-    const items=urls.map(u=>{
-      const shortUrl=u.short_url||'';
-      const isPermanent=u.permanent||!u.expires;
-      const expired=!isPermanent&&new Date(u.expires).getTime()<now;
-      const expiryLabel=isPermanent?'<span class="badge b-cyan">∞ Permanent</span>':expired?'<span class="badge b-red">Expired</span>':`<span class="badge b-amber">⏱ Expires ${ts(u.expires)}</span>`;
-      return `<div class="url-item">
-        <div class="url-top">
-          <div style="flex:1;min-width:0">
-            <div class="url-label">${u.label||'(No label)'}</div>
-            <div class="url-token">${u.token?.slice(0,16)}…${u.token?.slice(-6)}</div>
-          </div>
-          <div class="url-actions">
-            <button class="btn btn-danger btn-sm" title="Delete" onclick="deleteURL('${u.token}','${(u.label||'').replace(/'/g,"\\'")}')">✕</button>
-          </div>
-        </div>
-        <div class="url-meta">
-          ${expired?'<span class="badge b-red">● Expired</span>':'<span class="badge b-green">● Active</span>'}
-          ${expiryLabel}
-          <span class="badge b-gray">${ts(u.created)}</span>
-        </div>
-        <div class="url-copylink">
-          <span>⛓</span>
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${shortUrl}</span>
-          <button class="copy-icon-btn" type="button" title="Copy link" aria-label="Copy link" onclick="event.stopPropagation();copyText('${shortUrl}')">⧉</button>
-        </div>
-      </div>`;
-    }).join('');
-    setMain(`
-      <div class="page-hdr">
-        <div><div class="page-title">Manage Links</div><div class="page-sub">${urls.length} link${urls.length!==1?'s':''} total</div></div>
-        <div class="hdr-actions">
-          <button class="btn btn-ghost btn-sm" onclick="renderURLs()">⟳</button>
-          <button class="btn btn-primary" onclick="openAddURL()">+ Add Link</button>
-        </div>
-      </div>
-      ${items||'<div class="empty"><div class="ei">⛓</div><p>No links yet.<br>Click "+ Add Link" to create one.</p></div>'}
-    `);
-  }catch(e){setMain(`<div class="empty"><div class="ei">⚠</div><p>${e.message}</p></div>`);}
-}
 
+let URLS_CACHE=[];
+function renderURLCards(urls){
+ const now=Date.now();
+ return urls.map(u=>{
+  const original=htmlSafe(u.original_url||u.url||''),external=htmlSafe(u.short_url||''),protectedUrl=htmlSafe(u.protected_url||'');
+  const status=u.link_status||'active',permanent=Number(u.permanent)===1||!u.expires,expired=!permanent&&new Date(u.expires).getTime()<now;
+  const expiry=permanent?'<span class="badge b-cyan">∞ Permanent</span>':expired?'<span class="badge b-red">Expired</span>':`<span class="badge b-amber">⏱ Expires ${ts(u.expires)}</span>`;
+  const st=status==='deleted'?'<span class="badge b-red">● Deleted</span>':status==='paused'?'<span class="badge b-amber">Ⅱ Paused</span>':expired?'<span class="badge b-red">● Expired</span>':'<span class="badge b-green">● Active</span>';
+  const urlRow=(label,value,copy)=>value?`<div style="display:flex;gap:8px;align-items:center;margin-top:7px;min-width:0"><span style="color:var(--muted);font-size:9px;min-width:88px;font-family:var(--mono)">${label}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:10px;font-family:var(--mono)">${value}</span><button class="copy-icon-btn" type="button" title="Copy ${label}" onclick="copyText('${String(copy||'').replace(/'/g,"\\\\'")}')">⧉</button></div>`:'';
+  return `<div class="url-item"><div class="url-top"><div style="flex:1;min-width:0"><div class="url-label">${htmlSafe(u.label||'(No label)')}</div><div class="url-token">Token: ${htmlSafe(u.token)}</div></div><div class="url-actions"><button class="btn btn-primary btn-sm" onclick="openEditURL('${htmlSafe(u.token)}')">✎ Edit</button></div></div><div class="url-meta">${st}${expiry}<span class="badge b-gray">${ts(u.created)}</span></div><div class="url-copylink" style="display:block"><div style="display:flex;gap:8px;align-items:center"><span>⛓</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:10px">${protectedUrl}</span><button class="copy-icon-btn" type="button" title="Copy protected link" onclick="copyText('${protectedUrl}')">⧉</button></div>${urlRow('Original URL',original,u.original_url||u.url)}${external?urlRow('Short URL',external,u.short_url):''}</div></div>`;
+ }).join('');
+}
+function applyURLSearch(){
+ const q=(document.getElementById('links-search')?.value||'').trim().toLowerCase(),field=document.getElementById('links-filter')?.value||'all';
+ const filtered=URLS_CACHE.filter(u=>{const vals={token:String(u.token||''),label:String(u.label||''),original_url:String(u.original_url||u.url||''),short_url:String(u.short_url||'')};return field==='all'?Object.values(vals).some(v=>v.toLowerCase().includes(q)):vals[field].toLowerCase().includes(q);});
+ const host=document.getElementById('links-results');if(host)host.innerHTML=renderURLCards(filtered)||'<div class="empty"><p>No matching links found.</p></div>';
+ const count=document.getElementById('links-result-count');if(count)count.textContent=filtered.length+' result(s)';
+}
+async function renderURLs(){
+ document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading links...</div>';
+ try{
+  URLS_CACHE=await api(`/admin/go-links?password=${encodeURIComponent(PWD)}`);
+  const deleted=URLS_CACHE.filter(u=>(u.link_status||'active')==='deleted').length,active=URLS_CACHE.filter(u=>(u.link_status||'active')==='active').length,paused=URLS_CACHE.filter(u=>u.link_status==='paused').length;
+  setMain(`<div class="page-hdr"><div><div class="page-title">Manage Links</div><div class="page-sub">${URLS_CACHE.length} links · ${active} active · ${paused} paused${ADMIN_MODE?' · '+deleted+' deleted':''}</div></div><div class="hdr-actions"><button class="btn btn-ghost btn-sm" onclick="renderURLs()">⟳</button><button class="btn btn-primary" onclick="openAddURL()">+ Add Link</button></div></div><div class="card"><div class="card-body"><div style="display:grid;grid-template-columns:minmax(180px,1fr) minmax(130px,190px) auto;gap:9px;align-items:end"><div><div class="form-label">Search links</div><input id="links-search" type="text" placeholder="Search name, token or URL..." onkeydown="if(event.key==='Enter')applyURLSearch()"></div><div><div class="form-label">Search in</div><select id="links-filter" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--b2);background:#0b0d18;color:var(--text)"><option value="all">All fields</option><option value="label">Link name</option><option value="token">Token</option><option value="original_url">Original URL</option><option value="short_url">Short URL</option></select></div><button class="btn btn-primary" onclick="applyURLSearch()">Filter</button></div><div id="links-result-count" class="page-sub" style="margin-top:10px">${URLS_CACHE.length} result(s)</div></div></div><div id="links-results">${renderURLCards(URLS_CACHE)||'<div class="empty"><div class="ei">⛓</div><p>No links yet.<br>Click "+ Add Link" to create one.</p></div>'}</div>`);
+ }catch(e){setMain(`<div class="empty"><div class="ei">⚠</div><p>${htmlSafe(e.message)}</p></div>`);}
+}
+async function openEditURL(token){
+ openModal('Edit Link','<div class="loading"><span class="spin">⟳</span> Loading link...</div>');
+ try{const u=URLS_CACHE.find(x=>x.token===token);if(!u)throw Error('Link not found. Refresh and try again.');const status=u.link_status||'active';
+ document.getElementById('modal-body').innerHTML=`<div style="display:grid;gap:11px"><div><div class="form-label">Token (read only)</div><input id="edit-link-token" value="${htmlSafe(u.token)}" readonly></div><div><div class="form-label">Link name</div><input id="edit-link-label" value="${htmlSafe(u.label||'')}" placeholder="Link name"></div><div><div class="form-label">Original URL</div><input id="edit-link-original" type="url" value="${htmlSafe(u.original_url||u.url||'')}" placeholder="https://example.com"></div><div><div class="form-label">External Short URL (optional)</div><input id="edit-link-short" type="url" value="${htmlSafe(u.short_url||'')}" placeholder="https://short.example/abc"></div><div><div class="form-label">Link status</div><select id="edit-link-status" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--b2);background:#0b0d18;color:var(--text)"><option value="active" ${status==='active'?'selected':''}>Live</option><option value="paused" ${status==='paused'?'selected':''}>Pause</option></select></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-danger" onclick="deleteURL('${htmlSafe(u.token)}','${htmlSafe(u.label||u.token)}')">Delete Link</button><span style="flex:1"></span><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveEditedURL()">Save Changes</button></div></div>`;
+ }catch(e){document.getElementById('modal-body').innerHTML='<p style="color:var(--red)">'+htmlSafe(e.message)+'</p>';}
+}
+async function saveEditedURL(){const token=document.getElementById('edit-link-token').value;try{await api('/admin/edit-url','POST',{token,label:document.getElementById('edit-link-label').value,original_url:document.getElementById('edit-link-original').value,short_url:document.getElementById('edit-link-short').value,status:document.getElementById('edit-link-status').value});closeModal();toast('Link updated successfully','ok');renderURLs();}catch(e){toast(e.message,'err');}}
 function openAddURL(){
   openModal('Add New Link',`
     <div class="form-row full"><div class="form-group">
@@ -686,8 +675,8 @@ async function toggleURL(token,active){
 }
 
 async function deleteURL(token,label){
-  if(!confirm(`Delete "${label||token.slice(0,14)+'...'}"\nThis will remove all visit logs too.`))return;
-  try{await api('/admin/delete-url','POST',{token});toast('Link deleted','ok');renderURLs();}catch(e){toast(e.message,'err');}
+  if(!confirm(`Mark "${label||token.slice(0,14)+'...'}" as deleted? It will be hidden from user dashboards and retained in admin records.`))return;
+  try{await api('/admin/delete-url','POST',{token});closeModal();toast('Link marked as deleted','ok');renderURLs();}catch(e){toast(e.message,'err');}
 }
 
 async function viewURLDetails(token){
