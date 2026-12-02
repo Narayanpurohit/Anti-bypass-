@@ -465,7 +465,7 @@ function statusBadge(s){
 }
 
 /* ── DASHBOARD ─────────────────────────────────────────────────────────────── */
-let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['week','month','year'].includes(v)?v:'week';renderDashboard();}
+let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['today','week','month','year'].includes(v)?v:'week';renderDashboard();}
 async function renderDashboard(){
   document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading dashboard...</div>';
   try{
@@ -497,7 +497,7 @@ async function renderDashboard(){
     setMain(`
       <div class="page-hdr">
         <div><div class="page-title">${ADMIN_MODE?'Admin Dashboard':'User Dashboard'}</div><div class="page-sub">${ADMIN_MODE?'Platform-wide analytics and user overview':'Your links, analytics and account overview'}</div></div>
-        <div class="hdr-actions"><select aria-label="Analytics period" onchange="setDashboardPeriod(this.value)" style="padding:7px 10px;border-radius:8px;background:#0b0d18;color:var(--text);border:1px solid var(--b2);font-size:11px"><option value="week" ${DASH_PERIOD==='week'?'selected':''}>Week</option><option value="month" ${DASH_PERIOD==='month'?'selected':''}>Month</option><option value="year" ${DASH_PERIOD==='year'?'selected':''}>Year</option></select><button id="dashboard-switch" class="btn btn-primary btn-sm" style="display:none" onclick="switchDashboard()">Admin Dashboard</button><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">⟳ Refresh</button></div>
+        <div class="hdr-actions"><select aria-label="Analytics period" onchange="setDashboardPeriod(this.value)" style="padding:7px 10px;border-radius:8px;background:#0b0d18;color:var(--text);border:1px solid var(--b2);font-size:11px"><option value="today" ${DASH_PERIOD==='today'?'selected':''}>Today</option><option value="week" ${DASH_PERIOD==='week'?'selected':''}>Week</option><option value="month" ${DASH_PERIOD==='month'?'selected':''}>Month</option><option value="year" ${DASH_PERIOD==='year'?'selected':''}>Year</option></select><button id="dashboard-switch" class="btn btn-primary btn-sm" style="display:none" onclick="switchDashboard()">Admin Dashboard</button><button class="btn btn-ghost btn-sm" onclick="renderDashboard()">⟳ Refresh</button></div>
       </div>
       <div class="stat-grid">
         <div class="stat-card"><div class="stat-label">Total Links</div><div class="stat-val c-blue">${s.total_urls||0}</div><div class="stat-icon">⛓</div></div>
