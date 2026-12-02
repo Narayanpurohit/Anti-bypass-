@@ -255,7 +255,19 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
 .mobile-header .theme-toggle{margin-left:auto;margin-right:10px}
 
 
+
+.geo-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.geo-control label{display:block;font-size:9px;color:var(--muted);font-family:var(--mono);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}
+.geo-control select{width:100%;padding:9px 10px;border-radius:8px;background:#0b0d18;color:var(--text);border:1px solid var(--b2);font-size:11px;min-width:0}
+.geo-map{height:390px;width:100%;border-radius:10px;border:1px solid var(--b2);background:#0b0d18;z-index:1}
+.geo-locations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.geo-location-row{display:flex;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid var(--b1);border-radius:8px;font-size:11px}
+.geo-location-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.geo-location-count{font-family:var(--mono);color:var(--cyan);white-space:nowrap}
+@media(max-width:600px){.geo-controls{grid-template-columns:1fr}.geo-map{height:310px}.geo-locations{grid-template-columns:1fr}}
+
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 </head>
 <body>
 
@@ -345,6 +357,7 @@ input:focus{border-color:rgba(0,212,255,.4);box-shadow:0 0 0 3px rgba(0,212,255,
 
 <div id="toasts"></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 
 const THEME_KEY='anti-bypass-dashboard-theme';
@@ -465,6 +478,28 @@ function statusBadge(s){
 }
 
 /* ── DASHBOARD ─────────────────────────────────────────────────────────────── */
+let GEO_POINTS=[],GEO_MAP=null,GEO_MARKERS=null;
+function geoSelectOptions(id,values,label,current){const el=document.getElementById(id);if(!el)return;const old=current??el.value;el.innerHTML='<option value="">All '+label+'</option>'+values.map(v=>'<option value="'+htmlSafe(v)+'">'+htmlSafe(v)+'</option>').join('');if(values.includes(old))el.value=old;}
+function updateGeoFilters(){
+ const country=document.getElementById('geo-country')?.value||'',state=document.getElementById('geo-state')?.value||'',city=document.getElementById('geo-city')?.value||'';
+ const states=[...new Set(GEO_POINTS.filter(x=>!country||x.country===country).map(x=>x.state).filter(x=>x&&x!=='Unknown'))].sort();
+ const cities=[...new Set(GEO_POINTS.filter(x=>(!country||x.country===country)&&(!state||x.state===state)).map(x=>x.city).filter(x=>x&&x!=='Unknown'))].sort();
+ geoSelectOptions('geo-state',states,'State',state);geoSelectOptions('geo-city',cities,'City',city);
+ const filtered=GEO_POINTS.filter(x=>(!country||x.country===country)&&(!state||x.state===state)&&(!city||x.city===city));
+ renderGeoPoints(filtered);
+}
+function renderGeoPoints(points){
+ const mapEl=document.getElementById('geo-map');if(!mapEl)return;
+ if(!window.L){mapEl.innerHTML='<div class="empty"><p>Map library could not load. Check internet/CDN access.</p></div>';return;}
+ if(!GEO_MAP){GEO_MAP=L.map(mapEl,{worldCopyJump:true}).setView([20,0],2);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'}).addTo(GEO_MAP);GEO_MARKERS=L.layerGroup().addTo(GEO_MAP);}
+ GEO_MARKERS.clearLayers();const bounds=[];
+ points.forEach(x=>{const lat=Number(x.latitude),lon=Number(x.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;const marker=L.circleMarker([lat,lon],{radius:Math.min(18,6+Math.sqrt(Number(x.count)||1)),color:'#00d4ff',weight:1.5,fillColor:'#8b5cf6',fillOpacity:.72});marker.bindPopup('<strong>'+htmlSafe(x.city)+', '+htmlSafe(x.state)+'</strong><br>'+htmlSafe(x.country)+'<br><b>'+Number(x.count).toLocaleString()+'</b> visits<br><small>'+lat.toFixed(4)+', '+lon.toFixed(4)+'</small>');marker.addTo(GEO_MARKERS);bounds.push([lat,lon]);});
+ if(bounds.length===1)GEO_MAP.setView(bounds[0],6);else if(bounds.length>1)GEO_MAP.fitBounds(bounds,{padding:[25,25],maxZoom:5});else GEO_MAP.setView([20,0],2);
+ const total=points.reduce((n,x)=>n+Number(x.count||0),0);const summary=document.getElementById('geo-map-summary');if(summary)summary.textContent=points.length+' mapped locations · '+total.toLocaleString()+' visits';
+ const list=document.getElementById('geo-location-list');if(list){list.innerHTML=points.slice().sort((a,b)=>Number(b.count)-Number(a.count)).slice(0,12).map(x=>'<div class="geo-location-row"><span class="geo-location-name">'+htmlSafe([x.city,x.state,x.country].filter(Boolean).join(', '))+'</span><span class="geo-location-count">'+Number(x.count).toLocaleString()+'</span></div>').join('')||'<div class="empty"><p>No geolocated visits for this selection yet.</p></div>';}
+ setTimeout(()=>GEO_MAP&&GEO_MAP.invalidateSize(),80);
+}
+function initGeoAnalytics(points){GEO_POINTS=Array.isArray(points)?points:[];const countries=[...new Set(GEO_POINTS.map(x=>x.country).filter(x=>x&&x!=='Unknown'))].sort();geoSelectOptions('geo-country',countries,'Country','');geoSelectOptions('geo-state',[],'State','');geoSelectOptions('geo-city',[],'City','');updateGeoFilters();}
 let DASH_PERIOD='week';function setDashboardPeriod(v){DASH_PERIOD=['today','week','month','year'].includes(v)?v:'week';renderDashboard();}
 async function renderDashboard(){
   document.getElementById('main').innerHTML='<div class="loading"><span class="spin">⟳</span> Loading dashboard...</div>';
@@ -509,6 +544,7 @@ async function renderDashboard(){
         <div class="stat-card"><div class="stat-label">Cap. Fails</div><div class="stat-val c-red">${s.total_captcha_fails||0}</div><div class="stat-icon">✗</div></div>
         ${adminStats}
       </div>
+      ${ADMIN_MODE ? '<div class="card"><div class="card-hdr"><div><div class="card-title">Visitor Location Analytics</div><div class="page-sub" id="geo-map-summary">Loading mapped locations...</div></div><span class="badge b-cyan">'+DASH_PERIOD.toUpperCase()+'</span></div><div class="card-body"><div class="geo-controls"><div class="geo-control"><label for="geo-country">Country</label><select id="geo-country" onchange="updateGeoFilters()"><option value="">All Countries</option></select></div><div class="geo-control"><label for="geo-state">State / Region</label><select id="geo-state" onchange="updateGeoFilters()"><option value="">All States</option></select></div><div class="geo-control"><label for="geo-city">City</label><select id="geo-city" onchange="updateGeoFilters()"><option value="">All Cities</option></select></div></div><div id="geo-map" class="geo-map"></div><div id="geo-location-list" class="geo-locations"></div><div class="page-sub" style="margin-top:12px">Locations are approximate IP-based estimates. Map markers group visits by city.</div></div></div>' : ''}
       <div class="section-grid">
         <div class="card">
           <div class="card-hdr"><div class="card-title">${DASH_PERIOD.charAt(0).toUpperCase()+DASH_PERIOD.slice(1)} Visit Timeline</div></div>
@@ -546,6 +582,7 @@ async function renderDashboard(){
         </div>
       </div>
     `);
+    if(ADMIN_MODE)setTimeout(()=>initGeoAnalytics(d.location_points||[]),220);
   }catch(e){setMain(`<div class="empty"><div class="ei">⚠</div><p>${e.message}</p></div>`);}
 }
 
