@@ -146,7 +146,7 @@ function token_theme_script():string{return <<<'HTML'
 HTML;
 }
 
-function render_redirecting_page(string $target):never{
+function render_redirecting_page(string $target,?int $ownerId=null):never{
     $brand=esc(global_brand_config()['name']);$safeTarget=esc($target);$themeHead=token_theme_head();$themeControl=token_theme_control();$themeScript=token_theme_script();
     $targetJson=json_encode($target,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
     header('Content-Type:text/html; charset=utf-8');
@@ -293,16 +293,14 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
   <div class="card">
     <div class="status-pill"><span class="pill-dot"></span>Verify Access</div>
     <div class="checks">
-      <div class="check-item done"><span class="check-icon">✓</span><span>Connection secured</span></div>
+      __PREMIUM_BLOCK__
       <div class="check-item active" id="check-captcha"><span class="check-icon" aria-hidden="true">◇</span><span>Verify Captcha to Continue</span></div>
-      <div class="check-item" id="check-access"><span class="check-icon">○</span><span>Access grant</span></div>
     </div>
     <div class="captcha-wrap">
       <div id="token-captcha" data-sitekey="__SITEKEY__"></div>
     </div>
     <button id="verify-btn" disabled onclick="doVerify()">Continue</button>
     <div class="warning-bar"><span>⚠</span><span>Automated access is strictly blocked.</span></div>
-    __PREMIUM_BLOCK__
   </div>
 </div>
 <script>
@@ -392,9 +390,6 @@ async function doVerify() {
     clearInterval(iv);
     if (!res.ok || !data.ok) { showError(data.detail || ('Verification request failed (HTTP ' + res.status + ').')); return; }
     setProgress(100, 'Access granted');
-    const ca = document.getElementById('check-access');
-    ca.className = 'check-item done';
-    ca.innerHTML = '<span class="check-icon">✓</span><span>Access granted</span>';
     setTimeout(() => {
       if (data.redirect) window.location.href = data.redirect;
       else if (data.sid) window.location.href = '/p?s=' + data.sid;
