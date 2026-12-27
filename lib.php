@@ -104,11 +104,53 @@ function global_contact_config():array{$id=global_admin_id();$v=(array)($id?get_
 function smtp_send(string $to,string $subject,string $html):bool{$c=global_smtp_config();if(!$c['configured']||$c['username']===''||$c['password']==='')return false;$remote=($c['encryption']==='ssl'?'ssl://':'tcp://').$c['host'].':'.$c['port'];$fp=@stream_socket_client($remote,$errno,$errstr,15,STREAM_CLIENT_CONNECT);if(!$fp)return false;stream_set_timeout($fp,15);$read=function()use($fp){$r='';while(($line=fgets($fp,515))!==false){$r.=$line;if(strlen($line)<4||$line[3]===' ')break;}return $r;};$send=function($cmd,$codes)use($fp,$read){fwrite($fp,$cmd."\r\n");$r=$read();if(!in_array((int)substr($r,0,3),$codes,true))throw new RuntimeException(trim($r));};try{$g=$read();if((int)substr($g,0,3)!==220)throw new RuntimeException('SMTP greeting failed');$ehlo='EHLO '.($_SERVER['HTTP_HOST']??'localhost');$send($ehlo,[250]);if($c['encryption']==='tls'){$send('STARTTLS',[220]);if(!stream_socket_enable_crypto($fp,true,STREAM_CRYPTO_METHOD_TLS_CLIENT))throw new RuntimeException('TLS failed');$send($ehlo,[250]);}$send('AUTH LOGIN',[334]);$send(base64_encode($c['username']),[334]);$send(base64_encode($c['password']),[235]);$send('MAIL FROM:<'.$c['from_email'].'>',[250]);$send('RCPT TO:<'.$to.'>',[250,251]);$send('DATA',[354]);$from=preg_replace('/[\r\n]/','',$c['from_name']);$subject=preg_replace('/[\r\n]/',' ',$subject);$headers='From: '.$from.' <'.$c['from_email'].">\r\nTo: ".$to."\r\nSubject: ".$subject."\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n";$html=preg_replace('/(?m)^\./','..',$html);fwrite($fp,$headers.$html."\r\n.\r\n");$r=$read();if((int)substr($r,0,3)!==250)throw new RuntimeException('SMTP send failed');$send('QUIT',[221]);fclose($fp);return true;}catch(Throwable $e){error_log('SMTP error: '.$e->getMessage());fclose($fp);return false;}}
 function global_hcaptcha_config():array{$q=app_db()->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1");$adminId=(int)$q->fetchColumn();$saved=$adminId?get_user_setting($adminId,'global_hcaptcha'):null;return ['sitekey'=>(string)($saved['sitekey']??(defined('HCAPTCHA_SITEKEY')?HCAPTCHA_SITEKEY:'')),'secret'=>(string)($saved['secret']??(defined('HCAPTCHA_SECRET')?HCAPTCHA_SECRET:''))];}
 function captcha_valid(string $v):bool{$cfg=global_hcaptcha_config();if($cfg['secret']==='')return false;$ch=curl_init('https://api.hcaptcha.com/siteverify');curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>http_build_query(['secret'=>$cfg['secret'],'response'=>$v,'remoteip'=>request_ip()]),CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>12]);$r=curl_exec($ch);$d=json_decode((string)$r,true);return is_array($d)&&!empty($d['success']);}
+
+function token_theme_head():string{return <<<'HTML'
+<script>
+(function(){try{var t=localStorage.getItem('nk-token-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();
+</script>
+<style>
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f7fc;--card:#fff;--border:#dbe3ef;--border2:#cbd6e5;--cyan:#007d9e;--violet:#7050d8;--green:#087e61;--red:#c92e50;--text:#15223a;--muted:#596b85;}
+:root[data-theme="dark"]{color-scheme:dark}
+.theme-switch{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border2);background:var(--card);color:var(--muted);border-radius:999px;padding:7px 11px;font:10px var(--mono);cursor:pointer;transition:color .2s,border-color .2s;white-space:nowrap;}
+.theme-switch:hover,.theme-switch:focus-visible{color:var(--cyan);border-color:var(--cyan);}
+.theme-switch svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.theme-switch .sun{display:none}.theme-switch .moon{display:block}
+:root[data-theme="light"] .theme-switch .sun{display:block}:root[data-theme="light"] .theme-switch .moon{display:none}
+:root[data-theme="light"] body:before{opacity:.65}
+:root[data-theme="light"] .card{box-shadow:0 20px 55px #304a7520,inset 0 1px #fff}
+:root[data-theme="light"] .brand-name,:root[data-theme="light"] h1{background:none;-webkit-text-fill-color:var(--text);color:var(--text)}
+:root[data-theme="light"] .brand-name:hover{color:var(--cyan);-webkit-text-fill-color:var(--cyan)}
+:root[data-theme="light"] .check-item,:root[data-theme="light"] .step{background:#f7f9fd}
+:root[data-theme="light"] .check-item.active,:root[data-theme="light"] .step.active{background:#eaf8fc;border-color:#8acbdb}
+:root[data-theme="light"] .check-item.done,:root[data-theme="light"] .step.done{background:#eaf8f3;border-color:#a1d8c8}
+:root[data-theme="light"] .warning-bar{background:#fff1f4;border-color:#f1c2ce}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+HTML;
+}
+function token_theme_control():string{return <<<'HTML'
+<button class="theme-switch" id="theme-switch" type="button" aria-label="Switch color theme" title="Switch color theme"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><span id="theme-label">Light</span></button>
+HTML;
+}
+function token_theme_script():string{return <<<'HTML'
+<script>
+(function(){
+ const root=document.documentElement, button=document.getElementById('theme-switch'), label=document.getElementById('theme-label');
+ if(!button)return;
+ function sync(){const light=root.dataset.theme==='light';label.textContent=light?'Dark':'Light';button.setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=light?'#f4f7fc':'#060810';}
+ sync();
+ button.addEventListener('click',function(){const next=root.dataset.theme==='light'?'dark':'light';root.dataset.theme=next;try{localStorage.setItem('nk-token-theme',next);}catch(e){}sync();if(typeof window.updateCaptchaTheme==='function')window.updateCaptchaTheme(next);});
+})();
+</script>
+HTML;
+}
+
 function render_redirecting_page(string $target):never{
-    $brand=esc(global_brand_config()['name']);$safeTarget=esc($target);
+    $brand=esc(global_brand_config()['name']);$safeTarget=esc($target);$themeHead=token_theme_head();$themeControl=token_theme_control();$themeScript=token_theme_script();
     $targetJson=json_encode($target,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
     header('Content-Type:text/html; charset=utf-8');
-    echo '<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#060810"><meta http-equiv="refresh" content="2;url='.$safeTarget.'"><title>Redirecting · '.$brand.'</title><link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}:root{--bg:#060810;--card:#0b0d18;--border:#181d2e;--border2:#222840;--cyan:#00d4ff;--violet:#8b5cf6;--green:#00e5a0;--text:#dde4f0;--muted:#65708b;--mono:"Space Mono",monospace;--sans:"DM Sans",sans-serif}html,body{min-height:100%;background:var(--bg)}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:var(--text);font-family:var(--sans);position:relative;overflow:hidden}body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 20% 10%,rgba(139,92,246,.09),transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(0,212,255,.07),transparent 60%);pointer-events:none}.wrap{position:relative;width:100%;max-width:400px;animation:enter .55s cubic-bezier(.16,1,.3,1) both}@keyframes enter{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px}.logo{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(0,212,255,.25);border-radius:12px;background:rgba(0,212,255,.08);color:var(--cyan);font-size:21px}.brand-name{font-size:20px;font-weight:800;background:linear-gradient(135deg,#fff 30%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}.card{padding:28px 24px;border:1px solid var(--border);border-radius:20px;background:var(--card);box-shadow:0 28px 64px #0009,inset 0 1px #ffffff08;text-align:center}.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #00d4ff2b;border-radius:100px;background:#00d4ff0d;color:var(--cyan);font:9px var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px}.dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:pulse 1.4s infinite}@keyframes pulse{50%{opacity:.2}}h1{font-size:22px;font-weight:800;margin-bottom:9px;background:linear-gradient(135deg,#fff 25%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}.sub{font:11px/1.75 var(--mono);color:var(--muted);margin-bottom:23px}.steps{display:grid;gap:8px;margin-bottom:22px;text-align:left}.step{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#ffffff04;color:var(--muted);font:10px var(--mono)}.step.done{border-color:#00e5a04d;background:#00e5a00a;color:var(--green)}.step.active{border-color:#00d4ff55;background:#00d4ff0a;color:var(--cyan)}.symbol{width:17px;text-align:center;font-size:14px}.progress{height:3px;border-radius:4px;background:var(--border2);overflow:hidden;margin:18px 0 12px}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));animation:fill 1.8s ease forwards}@keyframes fill{to{width:100%}}.hint{font:9px/1.6 var(--mono);color:var(--muted)}.fallback{display:inline-block;margin-top:18px;padding:10px 17px;border:1px solid #00d4ff55;border-radius:10px;color:var(--cyan);text-decoration:none;font:11px var(--mono)}@media(max-width:480px){.card{padding:23px 17px}h1{font-size:20px}}</style></head><body><main class="wrap"><div class="brand"><div class="logo">↗</div><span class="brand-name">'.$brand.'</span></div><section class="card"><div class="pill"><span class="dot"></span>Secure Redirect</div><h1>Redirecting you</h1><p class="sub">Your destination is ready. Please wait while we securely take you to the requested page.</p><div class="steps"><div class="step done"><span class="symbol">✓</span>Link verified</div><div class="step active"><span class="symbol">↗</span>Preparing destination</div><div class="step"><span class="symbol">○</span>Opening destination</div></div><div class="progress"><div class="bar"></div></div><p class="hint">You will be redirected automatically in a moment.</p><a class="fallback" href="'.$safeTarget.'">Continue now →</a></section></main><script>const destination='.$targetJson.';window.setTimeout(()=>window.location.replace(destination),1800);</script></body></html>';
+    echo '<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#060810"><meta http-equiv="refresh" content="2;url='.$safeTarget.'"><title>Redirecting · '.$brand.'</title>'.$themeHead.'<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}:root{--bg:#060810;--card:#0b0d18;--border:#181d2e;--border2:#222840;--cyan:#00d4ff;--violet:#8b5cf6;--green:#00e5a0;--text:#dde4f0;--muted:#65708b;--mono:"Space Mono",monospace;--sans:"DM Sans",sans-serif}html,body{min-height:100%;background:var(--bg)}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:var(--text);font-family:var(--sans);position:relative;overflow-x:hidden}body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 20% 10%,rgba(139,92,246,.09),transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(0,212,255,.07),transparent 60%);pointer-events:none}.wrap{position:relative;width:100%;max-width:400px;animation:enter .55s cubic-bezier(.16,1,.3,1) both}@keyframes enter{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}.brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:20px;flex-wrap:wrap}.brand-name{text-decoration:none}.brand-name:focus-visible{outline:2px solid var(--cyan);outline-offset:4px;border-radius:4px}.brand .theme-switch{margin-left:auto}.logo{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(0,212,255,.25);border-radius:12px;background:rgba(0,212,255,.08);color:var(--cyan);font-size:21px}.brand-name{font-size:17px;font-weight:800;background:linear-gradient(135deg,#fff 30%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}.card{padding:28px 24px;border:1px solid var(--border);border-radius:20px;background:var(--card);box-shadow:0 28px 64px #0009,inset 0 1px #ffffff08;text-align:center}.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #00d4ff2b;border-radius:100px;background:#00d4ff0d;color:var(--cyan);font:9px var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px}.dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:pulse 1.4s infinite}@keyframes pulse{50%{opacity:.2}}h1{font-size:22px;font-weight:800;margin-bottom:9px;background:linear-gradient(135deg,#fff 25%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}.sub{font:11px/1.75 var(--mono);color:var(--muted);margin-bottom:23px}.steps{display:grid;gap:8px;margin-bottom:22px;text-align:left}.step{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#ffffff04;color:var(--muted);font:10px var(--mono)}.step.done{border-color:#00e5a04d;background:#00e5a00a;color:var(--green)}.step.active{border-color:#00d4ff55;background:#00d4ff0a;color:var(--cyan)}.symbol{width:17px;text-align:center;font-size:14px}.progress{height:3px;border-radius:4px;background:var(--border2);overflow:hidden;margin:18px 0 12px}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));animation:fill 1.8s ease forwards}@keyframes fill{to{width:100%}}.hint{font:9px/1.6 var(--mono);color:var(--muted)}.fallback{display:inline-block;margin-top:18px;padding:10px 17px;border:1px solid #00d4ff55;border-radius:10px;color:var(--cyan);text-decoration:none;font:11px var(--mono)}@media(max-width:480px){.card{padding:23px 17px}h1{font-size:20px}}</style></head><body><main class="wrap"><div class="brand"><div class="logo">↗</div><a class="brand-name" href="/">'.$brand.'</a>'.$themeControl.'</div><section class="card"><div class="pill"><span class="dot"></span>Secure Redirect</div><h1>Redirecting you</h1><p class="sub">Your destination is ready. Please wait while we securely take you to the requested page.</p><div class="steps"><div class="step done"><span class="symbol">✓</span>Link verified</div><div class="step active"><span class="symbol">↗</span>Preparing destination</div><div class="step"><span class="symbol">○</span>Opening destination</div></div><div class="progress"><div class="bar"></div></div><p class="hint">You will be redirected automatically in a moment.</p><a class="fallback" href="'.$safeTarget.'">Continue now →</a></section></main><script>const destination='.$targetJson.';window.setTimeout(()=>window.location.replace(destination),1800);</script>'.$themeScript.'</body></html>';
     exit;
 }
 function render_verify(string $token,string $endpoint,?int $ownerId=null):never{
@@ -128,7 +170,7 @@ function render_verify(string $token,string $endpoint,?int $ownerId=null):never{
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
 <meta name="theme-color" content="#060810"/>
 <title>Verify — TeamDev</title>
-<script src="https://js.hcaptcha.com/1/api.js" async defer></script>
+__THEME_HEAD__
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -141,7 +183,7 @@ function render_verify(string $token,string $endpoint,?int $ownerId=null):never{
 html{height:100%;background:var(--bg)}
 body{min-height:100vh;background:var(--bg);color:var(--text);font-family:var(--sans);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  padding:20px;padding-bottom:max(20px,env(safe-area-inset-bottom));position:relative;overflow:hidden;}
+  padding:20px;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom));position:relative;overflow-x:hidden;}
 body::before{content:'';position:fixed;inset:0;
   background:radial-gradient(ellipse 80% 60% at 20% 10%,rgba(139,92,246,.09) 0%,transparent 60%),
     radial-gradient(ellipse 60% 50% at 80% 90%,rgba(0,212,255,.07) 0%,transparent 60%);
@@ -151,14 +193,14 @@ body::after{content:'';position:fixed;inset:0;
   background-size:52px 52px;pointer-events:none;z-index:0;}
 .glow-orb{position:fixed;bottom:-20%;right:-10%;width:55%;height:55%;
   background:radial-gradient(ellipse,rgba(0,212,255,.06) 0%,transparent 65%);pointer-events:none;z-index:0;}
-.wrap{position:relative;z-index:1;width:100%;max-width:400px;animation:slideIn .6s cubic-bezier(.16,1,.3,1) both;}
+.wrap{position:relative;z-index:1;width:100%;max-width:400px;margin:auto;animation:slideIn .6s cubic-bezier(.16,1,.3,1) both;}
 @keyframes slideIn{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
-.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px;}
-.brand-logo{width:42px;height:42px;background:linear-gradient(135deg,rgba(0,212,255,.15),rgba(139,92,246,.15));
+.brand{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:20px;flex-wrap:wrap;}.brand .theme-switch{margin-left:auto;}.brand-name{text-decoration:none;}.brand-name:focus-visible{outline:2px solid var(--cyan);outline-offset:4px;border-radius:4px;}
+.brand-logo{width:34px;height:34px;background:linear-gradient(135deg,rgba(0,212,255,.15),rgba(139,92,246,.15));
   border:1px solid rgba(0,212,255,.25);border-radius:12px;display:flex;align-items:center;justify-content:center;
   animation:logoPulse 3s ease-in-out infinite;}
 @keyframes logoPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,212,255,.2)}50%{box-shadow:0 0 0 8px rgba(0,212,255,.0)}}
-.brand-name{font-size:20px;font-weight:800;letter-spacing:-.3px;
+.brand-name{font-size:17px;font-weight:800;letter-spacing:-.3px;
   background:linear-gradient(135deg,#fff 30%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
 .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:28px 24px;
   box-shadow:0 0 0 1px rgba(255,255,255,.025),0 28px 64px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.03);}
@@ -170,7 +212,7 @@ body::after{content:'';position:fixed;inset:0;
 h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
   background:linear-gradient(135deg,#fff 25%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
 .sub{font-size:12px;color:var(--muted);font-family:var(--mono);line-height:1.65;margin-bottom:22px;}
-.checks{display:flex;flex-direction:column;gap:7px;margin-bottom:22px;}
+.checks{display:flex;flex-direction:column;gap:7px;margin:0 0 22px;}
 .check-item{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:10px;
   border:1px solid var(--border);background:rgba(255,255,255,.018);
   font-family:var(--mono);font-size:11px;color:var(--muted);transition:all .3s ease;}
@@ -190,11 +232,17 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
 #verify-btn:disabled{opacity:.3;cursor:not-allowed;}
 .warning-bar{display:flex;align-items:center;gap:7px;margin-top:14px;padding:9px 12px;border-radius:8px;
   background:rgba(255,77,109,.05);border:1px solid rgba(255,77,109,.15);font-family:var(--mono);font-size:10px;color:var(--red);}
-.premium-offer{margin-top:18px;padding:16px;border-radius:14px;border:1px solid rgba(139,92,246,.32);background:linear-gradient(135deg,rgba(139,92,246,.13),rgba(0,212,255,.05));}
-.premium-label{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:8px;}
-.premium-offer p{font-size:13px;font-weight:600;color:var(--text);line-height:1.5;margin:0 0 12px;}
-.premium-btn{display:block;text-align:center;text-decoration:none;padding:10px;border-radius:9px;background:linear-gradient(135deg,var(--violet),#5b49d7);color:white;font-size:13px;font-weight:700;}
-.premium-btn:hover{filter:brightness(1.15);}
+.premium-offer{position:relative;isolation:isolate;overflow:hidden;margin-top:18px;padding:17px;border-radius:15px;border:1px solid #9a7bff;background:linear-gradient(135deg,#8b5cf62b,#00d4ff0b);box-shadow:0 8px 24px #7650db24;}
+.premium-offer::after{content:'';position:absolute;z-index:-1;width:150px;height:150px;right:-60px;top:-80px;background:radial-gradient(circle,#9b7bff38,transparent 70%);pointer-events:none;}
+.premium-label{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;background:#8b5cf62b;color:#bca7ff;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;margin-bottom:10px;}
+.premium-offer p{font-size:15px;font-weight:750;color:var(--text);line-height:1.45;margin:0 0 14px;}
+.premium-btn{display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none;padding:12px;border-radius:10px;background:linear-gradient(135deg,#7754e8,#5b49d7);color:#fff;font-size:13px;font-weight:750;box-shadow:0 5px 16px #6949d750;transition:transform .2s,filter .2s;}
+.premium-btn:hover{filter:brightness(1.12);transform:translateY(-1px);}
+.premium-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;}
+:root[data-theme="light"] .premium-offer{border-color:#9a80ef;background:linear-gradient(135deg,#f0eaff,#f5faff);box-shadow:0 8px 22px #6b4bce22;}
+:root[data-theme="light"] .premium-label{color:#6940c5;background:#e6dcff;}
+@media(max-width:480px){.card{padding:22px 16px;}h1{font-size:20px;}.brand{margin-bottom:18px;}}
+@media(max-width:350px){.brand{gap:6px}.brand .theme-switch{margin-left:4px}.brand-name{font-size:15px}.captcha-wrap{max-width:100%;overflow-x:auto;}}
 #loading{position:fixed;inset:0;z-index:50;background:var(--bg);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   opacity:0;pointer-events:none;transition:opacity .3s;}
@@ -239,19 +287,18 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
         <path d="M12 18L16 22L24 14" stroke="#00d4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>
-    <span class="brand-name">TeamDev</span>
+    <a class="brand-name" href="/">TeamDev</a>
+    __THEME_CONTROL__
   </div>
   <div class="card">
     <div class="status-pill"><span class="pill-dot"></span>Verify Access</div>
-    <h1>Verify Captcha to Continue</h1>
-    <p class="sub">Automated bots are not permitted.</p>
     <div class="checks">
       <div class="check-item done"><span class="check-icon">✓</span><span>Connection secured</span></div>
       <div class="check-item active" id="check-captcha"><span class="check-icon" aria-hidden="true">◇</span><span>Verify Captcha to Continue</span></div>
       <div class="check-item" id="check-access"><span class="check-icon">○</span><span>Access grant</span></div>
     </div>
     <div class="captcha-wrap">
-      <div class="h-captcha" data-sitekey="__SITEKEY__" data-callback="onCaptchaSolved" data-theme="dark"></div>
+      <div id="token-captcha" data-sitekey="__SITEKEY__"></div>
     </div>
     <button id="verify-btn" disabled onclick="doVerify()">Continue</button>
     <div class="warning-bar"><span>⚠</span><span>Automated access is strictly blocked.</span></div>
@@ -259,6 +306,32 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
   </div>
 </div>
 <script>
+let tokenCaptchaId = null;
+let tokenCaptchaReady = false;
+function renderTokenCaptcha(){
+  if(!tokenCaptchaReady || typeof hcaptcha==='undefined')return;
+  const el=document.getElementById('token-captcha');
+  tokenCaptchaId=hcaptcha.render(el,{sitekey:el.dataset.sitekey,theme:document.documentElement.dataset.theme==='light'?'light':'dark',callback:onCaptchaSolved,'expired-callback':onCaptchaExpired});
+}
+window.tokenCaptchaOnload=function(){tokenCaptchaReady=true;renderTokenCaptcha();};
+window.updateCaptchaTheme=function(theme){
+  if(!tokenCaptchaReady || typeof hcaptcha==='undefined')return;
+  if(tokenCaptchaId!==null && typeof hcaptcha.setTheme==='function'){hcaptcha.setTheme(tokenCaptchaId,theme);return;}
+  if(tokenCaptchaId!==null){
+    if(typeof hcaptcha.remove==='function')hcaptcha.remove(tokenCaptchaId);
+    else hcaptcha.reset(tokenCaptchaId);
+    tokenCaptchaId=null;
+    const old=document.getElementById('token-captcha');
+    const fresh=document.createElement('div');fresh.id='token-captcha';fresh.dataset.sitekey=old.dataset.sitekey;old.replaceWith(fresh);
+    onCaptchaExpired();
+  }
+  renderTokenCaptcha();
+};
+function onCaptchaExpired(){
+  _captchaToken=null;
+  document.getElementById('verify-btn').disabled=true;
+  const c=document.getElementById('check-captcha');c.className='check-item active';c.innerHTML='<span class="check-icon" aria-hidden="true">◇</span><span>Verify Captcha to Continue</span>';
+}
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('keydown', e => {
   if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && 'IJC'.includes(e.key)) || (e.ctrlKey && e.key === 'U'))
@@ -337,11 +410,13 @@ function showError(msg) {
   document.getElementById('error-screen').classList.add('show');
 }
 </script>
+__THEME_SCRIPT__
+<script src="https://js.hcaptcha.com/1/api.js?render=explicit&amp;onload=tokenCaptchaOnload" async defer></script>
 </body>
 </html>
 HTML;
     $brand=esc(global_brand_config()['name']);
-    $html=str_replace(['__PREMIUM_BLOCK__','__SITEKEY__','__ENDPOINT__','__TOKEN__','TeamDev'],[$premiumBlock,$site,$ep,$t,$brand],$html);
+    $html=str_replace(['__PREMIUM_BLOCK__','__SITEKEY__','__ENDPOINT__','__TOKEN__','__THEME_HEAD__','__THEME_CONTROL__','__THEME_SCRIPT__','TeamDev'],[$premiumBlock,$site,$ep,$t,token_theme_head(),token_theme_control(),token_theme_script(),$brand],$html);
     header('Content-Type:text/html; charset=utf-8');
     echo $html;
     exit;
