@@ -111,11 +111,15 @@ function render_redirecting_page(string $target):never{
     echo '<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#060810"><meta http-equiv="refresh" content="2;url='.$safeTarget.'"><title>Redirecting · '.$brand.'</title><link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}:root{--bg:#060810;--card:#0b0d18;--border:#181d2e;--border2:#222840;--cyan:#00d4ff;--violet:#8b5cf6;--green:#00e5a0;--text:#dde4f0;--muted:#65708b;--mono:"Space Mono",monospace;--sans:"DM Sans",sans-serif}html,body{min-height:100%;background:var(--bg)}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;color:var(--text);font-family:var(--sans);position:relative;overflow:hidden}body:before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 20% 10%,rgba(139,92,246,.09),transparent 60%),radial-gradient(ellipse 60% 50% at 80% 90%,rgba(0,212,255,.07),transparent 60%);pointer-events:none}.wrap{position:relative;width:100%;max-width:400px;animation:enter .55s cubic-bezier(.16,1,.3,1) both}@keyframes enter{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px}.logo{width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(0,212,255,.25);border-radius:12px;background:rgba(0,212,255,.08);color:var(--cyan);font-size:21px}.brand-name{font-size:20px;font-weight:800;background:linear-gradient(135deg,#fff 30%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}.card{padding:28px 24px;border:1px solid var(--border);border-radius:20px;background:var(--card);box-shadow:0 28px 64px #0009,inset 0 1px #ffffff08;text-align:center}.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #00d4ff2b;border-radius:100px;background:#00d4ff0d;color:var(--cyan);font:9px var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:16px}.dot{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:pulse 1.4s infinite}@keyframes pulse{50%{opacity:.2}}h1{font-size:22px;font-weight:800;margin-bottom:9px;background:linear-gradient(135deg,#fff 25%,var(--cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent}.sub{font:11px/1.75 var(--mono);color:var(--muted);margin-bottom:23px}.steps{display:grid;gap:8px;margin-bottom:22px;text-align:left}.step{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:#ffffff04;color:var(--muted);font:10px var(--mono)}.step.done{border-color:#00e5a04d;background:#00e5a00a;color:var(--green)}.step.active{border-color:#00d4ff55;background:#00d4ff0a;color:var(--cyan)}.symbol{width:17px;text-align:center;font-size:14px}.progress{height:3px;border-radius:4px;background:var(--border2);overflow:hidden;margin:18px 0 12px}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));animation:fill 1.8s ease forwards}@keyframes fill{to{width:100%}}.hint{font:9px/1.6 var(--mono);color:var(--muted)}.fallback{display:inline-block;margin-top:18px;padding:10px 17px;border:1px solid #00d4ff55;border-radius:10px;color:var(--cyan);text-decoration:none;font:11px var(--mono)}@media(max-width:480px){.card{padding:23px 17px}h1{font-size:20px}}</style></head><body><main class="wrap"><div class="brand"><div class="logo">↗</div><span class="brand-name">'.$brand.'</span></div><section class="card"><div class="pill"><span class="dot"></span>Secure Redirect</div><h1>Redirecting you</h1><p class="sub">Your destination is ready. Please wait while we securely take you to the requested page.</p><div class="steps"><div class="step done"><span class="symbol">✓</span>Link verified</div><div class="step active"><span class="symbol">↗</span>Preparing destination</div><div class="step"><span class="symbol">○</span>Opening destination</div></div><div class="progress"><div class="bar"></div></div><p class="hint">You will be redirected automatically in a moment.</p><a class="fallback" href="'.$safeTarget.'">Continue now →</a></section></main><script>const destination='.$targetJson.';window.setTimeout(()=>window.location.replace(destination),1800);</script></body></html>';
     exit;
 }
-function render_verify(string $token,string $endpoint):never{
+function render_verify(string $token,string $endpoint,?int $ownerId=null):never{
+    $premium=(array)($ownerId ? (get_user_setting($ownerId,'link_open_settings')??[]) : []);
+    $premiumUrl=trim((string)($premium['premium_url']??''));
+    $premiumHref=!empty($premium['premium_enabled'])&&valid_url($premiumUrl)?esc($premiumUrl):'';
     $cfg=global_hcaptcha_config();
     $site=esc($cfg['sitekey']);
     $t=json_encode($token,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
     $ep=json_encode($endpoint,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+    $premiumBlock=$premiumHref!==''?'<aside class="premium-offer"><div class="premium-label">✦ Premium</div><p>Buy Premium to skip these ad pages</p><a class="premium-btn" href="'.$premiumHref.'" rel="noopener noreferrer">Get Premium</a></aside>':'';
     $html= <<<'HTML'
 <!DOCTYPE html>
 <html lang="en">
@@ -186,6 +190,11 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
 #verify-btn:disabled{opacity:.3;cursor:not-allowed;}
 .warning-bar{display:flex;align-items:center;gap:7px;margin-top:14px;padding:9px 12px;border-radius:8px;
   background:rgba(255,77,109,.05);border:1px solid rgba(255,77,109,.15);font-family:var(--mono);font-size:10px;color:var(--red);}
+.premium-offer{margin-top:18px;padding:16px;border-radius:14px;border:1px solid rgba(139,92,246,.32);background:linear-gradient(135deg,rgba(139,92,246,.13),rgba(0,212,255,.05));}
+.premium-label{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);margin-bottom:8px;}
+.premium-offer p{font-size:13px;font-weight:600;color:var(--text);line-height:1.5;margin:0 0 12px;}
+.premium-btn{display:block;text-align:center;text-decoration:none;padding:10px;border-radius:9px;background:linear-gradient(135deg,var(--violet),#5b49d7);color:white;font-size:13px;font-weight:700;}
+.premium-btn:hover{filter:brightness(1.15);}
 #loading{position:fixed;inset:0;z-index:50;background:var(--bg);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   opacity:0;pointer-events:none;transition:opacity .3s;}
@@ -233,12 +242,12 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
     <span class="brand-name">TeamDev</span>
   </div>
   <div class="card">
-    <div class="status-pill"><span class="pill-dot"></span>Security Check</div>
-    <h1>Verify Access</h1>
-    <p class="sub">Complete the captcha below to continue.<br>Automated bots are not permitted.</p>
+    <div class="status-pill"><span class="pill-dot"></span>Verify Access</div>
+    <h1>Verify Captcha to Continue</h1>
+    <p class="sub">Automated bots are not permitted.</p>
     <div class="checks">
       <div class="check-item done"><span class="check-icon">✓</span><span>Connection secured</span></div>
-      <div class="check-item active" id="check-captcha"><span class="check-icon"><span class="spin">⟳</span></span><span>Human verification</span></div>
+      <div class="check-item active" id="check-captcha"><span class="check-icon" aria-hidden="true">◇</span><span>Verify Captcha to Continue</span></div>
       <div class="check-item" id="check-access"><span class="check-icon">○</span><span>Access grant</span></div>
     </div>
     <div class="captcha-wrap">
@@ -246,6 +255,7 @@ h1{font-size:22px;font-weight:800;letter-spacing:-.3px;margin-bottom:6px;
     </div>
     <button id="verify-btn" disabled onclick="doVerify()">Continue</button>
     <div class="warning-bar"><span>⚠</span><span>Automated access is strictly blocked.</span></div>
+    __PREMIUM_BLOCK__
   </div>
 </div>
 <script>
@@ -331,7 +341,7 @@ function showError(msg) {
 </html>
 HTML;
     $brand=esc(global_brand_config()['name']);
-    $html=str_replace(['__SITEKEY__','__ENDPOINT__','__TOKEN__','TeamDev'],[$site,$ep,$t,$brand],$html);
+    $html=str_replace(['__PREMIUM_BLOCK__','__SITEKEY__','__ENDPOINT__','__TOKEN__','TeamDev'],[$premiumBlock,$site,$ep,$t,$brand],$html);
     header('Content-Type:text/html; charset=utf-8');
     echo $html;
     exit;
