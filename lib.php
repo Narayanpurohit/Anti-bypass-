@@ -107,7 +107,7 @@ function captcha_valid(string $v):bool{$cfg=global_hcaptcha_config();if($cfg['se
 
 function token_theme_head():string{return <<<'HTML'
 <script>
-(function(){try{var t=localStorage.getItem('nk-token-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();
+(function(){var t='light';try{var saved=localStorage.getItem('nk-token-theme');if(saved==='light'||saved==='dark')t=saved;}catch(e){}document.documentElement.dataset.theme=t;})();
 </script>
 <style>
 :root[data-theme="light"]{color-scheme:light;--bg:#f4f7fc;--card:#fff;--border:#dbe3ef;--border2:#cbd6e5;--cyan:#007d9e;--violet:#7050d8;--green:#087e61;--red:#c92e50;--text:#15223a;--muted:#596b85;}
